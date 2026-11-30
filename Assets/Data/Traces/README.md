@@ -49,6 +49,20 @@ python tools/exportar_traces_unity.py DESTINO/Assets/Data/Traces/entrega2 \
 
 El exportador solo escribe los traces que pasan `validar_trace`. La prueba `RealSecondDeliveryTracesLoadAndPlayToTheEnd` comprueba que Unity carga y reproduce cada uno hasta el final.
 
+## `terreno/`: campo real de El Pueblito, trace 2.3
+
+`escenario_g` (movimiento por celdas) con `base` y `anticipada_plus`, más `ejemplo_23.json` (el fixture sintético de 2.3). Para regenerar:
+
+```bash
+python tools/exportar_traces_unity.py ../harvest-simu-visualization/Assets/Data/Traces/terreno \
+  --escenarios escenario_g --estrategias base anticipada_plus --seed 0
+```
+
+**Regeneración del 30 de noviembre de 2026.** Se regeneraron los traces de `terreno/`, `mejoras/` y `hileras/` con harvest_sim `development` actual, para que coincidan con el código.
+- `terreno/escenario_g__anticipada_plus` tenía la ruta de `carro_2` distinta desde el tick 641, con los mismos totales.
+- En los demás, los ticks no cambian: solo se agregan llaves de `config.politica` (`movimiento`, `descarga_en_marcha`, `aviso`) y métricas nuevas.
+- Desde entonces `tests/test_regresion_g.py` de harvest_sim congela G. Si esa prueba se regenera, hay que regenerar también estos traces.
+
 ## `mejoras/`: mejora M1, despacho aprendido (26 de noviembre de 2026)
 
 Escenarios D y G con `anticipada`, `qlearning` y `sarsa`, seed 0. Los de `qlearning` y `sarsa` traen el evento `DECISION_DESPACHO` (estado, valores Q, acción y origen de cada decisión) y `config.aprendizaje` con la tabla que decidió (ruta y sha256). Especificación: `harvest_sim/docs/especificacion_mejoras.md` §M1.

@@ -32,7 +32,9 @@
       "reintento_subasta": 3,
       "respetar_cultivo": false,
       "aviso": "sarsa",
-      "qtabla": null
+      "qtabla": null,
+      "movimiento": "celdas",
+      "descarga_en_marcha": false
     },
     "incertidumbre": {
       "rendimiento": {

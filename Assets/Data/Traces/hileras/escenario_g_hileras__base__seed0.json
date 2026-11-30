@@ -33,7 +33,8 @@
       "respetar_cultivo": true,
       "aviso": "umbral",
       "qtabla": null,
-      "movimiento": "hileras"
+      "movimiento": "hileras",
+      "descarga_en_marcha": false
     },
     "incertidumbre": {
       "rendimiento": {
