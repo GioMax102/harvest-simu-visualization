@@ -3,12 +3,13 @@
 Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com/JoelMEsc/harvest_sim): reproduce la corrida en 3D. **No decide nada**: no calcula rutas, ganadores de subasta ni física de cosecha; solo dibuja lo que dice el trace. La simulación de Python es la única fuente de verdad.
 
 > **Estado (30 de noviembre de 2026).**
-> - **Lee los traces 2.1 a 2.4:**
+> - **Lee los traces 2.1 a 2.5:**
 >   - escenarios A–F;
 >   - el campo real de El Pueblito (G) con relieve, caminos y formas del KML;
 >   - G con hileras, vueltas Dubins y descarga en marcha;
->   - las decisiones del despacho aprendido M1.
-> - **Pruebas en modo batch:** EditMode 84/84 y PlayMode 13/13.
+>   - las decisiones del despacho aprendido M1;
+>   - G realista (2.5): máquinas reales, reloj en h:mm:ss, cargas en toneladas y movimiento continuo aunque cada máquina tarde k ticks por celda.
+> - **Pruebas en modo batch:** EditMode 90/90 y PlayMode 13/13.
 >
 > Unity **6000.3.7f1** (URP).
 
@@ -35,7 +36,7 @@ Sal de Play, selecciona **SimulationRoot** y arrastra un trace de `Assets/Data/T
 
 ### Controles
 
-- **Reproducción:** `Espacio` reproduce o pausa, `.` avanza un tick, `,` retrocede uno, `Inicio` / `Fin` van a los extremos. La velocidad se elige en el panel (1, 4, 8, 16 o 32 ticks/s).
+- **Reproducción:** `Espacio` reproduce o pausa, `.` avanza un tick, `,` retrocede uno, `Inicio` / `Fin` van a los extremos. La velocidad se elige en el panel (1, 4, 8, 16, 32, 64 o 128 ticks/s; las dos últimas sirven para G realista, que tiene unas 5 veces más ticks).
 - **Cámara:**
   - arrastrar con el botón derecho orbita;
   - la rueda acerca o aleja;
@@ -65,6 +66,7 @@ Sal de Play, selecciona **SimulationRoot** y arrastra un trace de `Assets/Data/T
 | `terreno/` | G (El Pueblito) con `base` y `anticipada_plus`, y el ejemplo 2.3 | 2.3 |
 | `mejoras/` | M1: D y G con `anticipada`, `qlearning` y `sarsa` | 2.2 / 2.3 |
 | `hileras/` | G con hileras y G con descarga en marcha | 2.4 |
+| `g_real/` | G realista (máquinas reales, ticks de 1.44 s, kg) con `base` y `anticipada_plus` | 2.5 |
 
 Los traces se generan con `tools/exportar_traces_unity.py` de harvest_sim. Ese script los valida (checksums incluidos) antes de copiarlos. El cliente comprueba la estructura del checksum, pero no recalcula su SHA-256: un trace nuevo se pasa antes por `tools/validar_trace.py`.
 

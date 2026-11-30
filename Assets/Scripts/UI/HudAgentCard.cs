@@ -41,7 +41,9 @@ namespace HarvestSim.Visualization
             }
             float load = capacity > 0 ? Mathf.Clamp01(value.Load / (float)capacity) : 0;
             SetFill(loadFill, load);
-            if (loadText) loadText.text = capacity > 0 ? $"Carga {value.Load}/{capacity}" : $"Carga {value.Load}";
+            if (loadText) loadText.text = HudFormat.GrainInKg
+                ? (capacity > 0 ? $"Carga {HudFormat.Tons(value.Load)}/{HudFormat.Tons(capacity)}" : $"Carga {HudFormat.Tons(value.Load)}")
+                : (capacity > 0 ? $"Carga {value.Load}/{capacity}" : $"Carga {value.Load}");
             bool hasFuel = value.Fuel.HasValue;
             if (fuelText) fuelText.transform.parent.gameObject.SetActive(hasFuel);
             if (hasFuel)

@@ -12,6 +12,10 @@ namespace HarvestSim.Visualization
         public int Height => (int)Json["mundo"]["alto"];
         public JObject World => (JObject)Json["mundo"];
         public JObject Metrics => (JObject)Json["metricas"];
+        /// <summary>2.5 (G realista): segundos que dura un tick; null en las versiones anteriores.</summary>
+        public double? SecondsPerTick => Json["mundo"]?["segundos_por_tick"] is JValue v && v.Type is JTokenType.Float or JTokenType.Integer ? (double)v : null;
+        /// <summary>2.5: el grano viene en kg (las cargas se muestran en toneladas).</summary>
+        public bool GrainInKg => (string)Json["mundo"]?["unidad_grano"] == "kg";
         public readonly Dictionary<string, AgentData> Agents = new();
         public readonly Dictionary<int, JArray> Changes = new();
         public TraceData(JObject json) { Json = json; }

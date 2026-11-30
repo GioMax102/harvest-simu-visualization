@@ -72,9 +72,26 @@ namespace HarvestSim.Visualization
             return lines == 0 ? Color("Sin eventos recientes.", Muted) : builder.ToString().TrimEnd('\n');
         }
 
+        /// <summary>2.5: el grano viene en kg; la tarjeta de cada agente muestra toneladas. Lo fija el HUD al cargar el trace.</summary>
+        public static bool GrainInKg;
+
+        /// <summary>Reloj de la corrida (2.5): tick × segundos por tick como h:mm:ss.</summary>
+        public static string Clock(int tick, double secondsPerTick)
+        {
+            var t = System.TimeSpan.FromSeconds(System.Math.Round(tick * secondsPerTick));
+            return $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
+        }
+
+        /// <summary>kg como toneladas con un decimal: 7641 → «7.6 t».</summary>
+        public static string Tons(int kg) => (kg / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " t";
+
         static readonly (string key, string label, string unit)[] MetricRows =
         {
             ("tiempo_completacion", "Ticks totales", ""),
+            ("tiempo_completacion_h", "Duración", " h"),
+            ("toneladas_entregadas", "Toneladas entregadas", " t"),
+            ("ha_por_hora_por_cosechadora", "Ritmo por cosechadora", " ha/h"),
+            ("litros_por_ha", "Diésel", " L/ha"),
             ("porcentaje_ocioso", "Ocio cosechadoras", "%"),
             ("grano_total_entregado", "Grano entregado", ""),
             ("porcentaje_entregado", "Entregado", "%"),
