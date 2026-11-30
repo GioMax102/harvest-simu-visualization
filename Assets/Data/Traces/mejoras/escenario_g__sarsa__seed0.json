@@ -32,7 +32,9 @@
       "reintento_subasta": 3,
       "respetar_cultivo": true,
       "aviso": "sarsa",
-      "qtabla": null
+      "qtabla": null,
+      "movimiento": "celdas",
+      "descarga_en_marcha": false
     },
     "incertidumbre": {
       "rendimiento": {
@@ -5793,6 +5795,10 @@
     "metros_carro_rastrojo": 13536,
     "metros_carro_cultivo": 0,
     "porcentaje_carro_rastrojo": 56.01,
+    "entradas_de_lado": 102,
+    "pasos_sobre_cultivo": 23,
+    "vueltas_instantaneas": 14,
+    "eficiencia_campo": 68.76,
     "decisiones_despacho": 41,
     "pedidos_tabla": 14,
     "pedidos_respaldo": 0,

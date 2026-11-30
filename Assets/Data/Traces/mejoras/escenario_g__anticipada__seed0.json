@@ -32,7 +32,9 @@
       "reintento_subasta": 3,
       "respetar_cultivo": true,
       "aviso": "umbral",
-      "qtabla": null
+      "qtabla": null,
+      "movimiento": "celdas",
+      "descarga_en_marcha": false
     },
     "incertidumbre": {
       "rendimiento": {
@@ -5899,6 +5901,10 @@
     "metros_carro_rastrojo": 9156,
     "metros_carro_cultivo": 0,
     "porcentaje_carro_rastrojo": 46.58,
+    "entradas_de_lado": 102,
+    "pasos_sobre_cultivo": 23,
+    "vueltas_instantaneas": 11,
+    "eficiencia_campo": 65.19,
     "costo": {
       "pesos": {
         "tiempo": 1.0,
