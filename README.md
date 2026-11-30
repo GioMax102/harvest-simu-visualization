@@ -1,74 +1,110 @@
 # harvest-simu-visualization
 
-Cliente Unity de `trace.json` 2.1 y 2.2 generado por [harvest_sim](https://github.com/JoelMEsc/harvest_sim). Reproduce la corrida; no ejecuta rutas, decisiones de agentes ni física de cosecha.
+Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com/JoelMEsc/harvest_sim): reproduce la corrida en 3D. **No decide nada**: no calcula rutas, ganadores de subasta ni física de cosecha; solo dibuja lo que dice el trace. La simulación de Python es la única fuente de verdad.
 
-## Segunda entrega: servidor y coordinación
+> **Estado (30 de noviembre de 2026).**
+> - **Lee los traces 2.1 a 2.4:**
+>   - escenarios A–F;
+>   - el campo real de El Pueblito (G) con relieve, caminos y formas del KML;
+>   - G con hileras, vueltas Dubins y descarga en marcha;
+>   - las decisiones del despacho aprendido M1.
+> - **Pruebas en modo batch:** EditMode 84/84 y PlayMode 13/13.
+>
+> Unity **6000.3.7f1** (URP).
 
-1. En `harvest_sim`, instala las dependencias del proyecto y arranca `uvicorn harvest_sim.servidor:app`. El servidor debe responder en `http://127.0.0.1:8000/api/salud` y exponer `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`.
-2. Abre `Assets/Scenes/HarvestPlayback.unity` con Unity 6000.3.7f1 y pulsa **Play**. El cliente consulta los escenarios del servidor. Selecciona escenario y estrategia (`base`, `subasta`, `anticipada` o `anticipada_plus`), escribe una semilla entera no negativa y pulsa **Simular**.
-3. Si el servidor falla, el HUD muestra el error y reproduce el trace local asignado a **Initial Trace**. La URL se puede cambiar en **Server Url** del `PlaybackController` en `SimulationRoot`; el valor por defecto es `http://127.0.0.1:8000`.
-4. En perspectiva 3D, arrastra con el botón derecho sobre el mapa para orbitar y usa la rueda para acercar o alejar. **Vista cenital** restablece la cámara. El movimiento se interpola entre ticks; carga, estado, cosecha y mensajes cambian solo al avanzar un tick.
+## Ver una corrida
 
-El trace 2.2 muestra varios agentes con id y color propio, rendimiento del campo, combustible, recargas, restricciones, llamadas a la subasta, costos de las propuestas y la línea del carro aceptado. Esa línea se mantiene hasta `TRANSFERENCIA_TERMINADA`; el cliente no calcula el ganador.
+### Con el servidor de harvest_sim (cualquier escenario, estrategia y semilla)
 
-## Abrir el MVP
+1. En `harvest_sim`, con su entorno activo: `bash scripts/servidor.sh`.
+   - Responde en `http://127.0.0.1:8000/api/salud`.
+   - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`.
+2. Abre este proyecto con Unity 6000.3.7f1 y la escena `Assets/Scenes/HarvestPlayback.unity`. Pulsa **Play**.
+3. En el panel, elige el escenario y la estrategia:
+   - de coordinación: `base`, `subasta`, `anticipada`, `anticipada_plus`;
+   - aprendidas: `qlearning` y `sarsa`, solo en los escenarios que tienen tabla.
 
-1. En Unity Hub, inicia sesión y activa una licencia de Editor válida. Abre este proyecto con **Unity 6000.3.7f1**.
-2. Espera la importación de scripts y paquetes. El manifest incluye `com.unity.nuget.newtonsoft-json` **3.2.2**; Package Manager debe poder descargarlo. No copies DLL de Newtonsoft a Assets.
-3. Fuera de Play Mode, selecciona **Harvest Sim > Crear o abrir escena MVP** en el menú superior. La primera ejecución importa los recursos esenciales de TextMeshPro y crea `Assets/Scenes/HarvestPlayback.unity`, materiales y prefabs. Si esa escena ya existe, la abre sin sobrescribirla.
-4. Pulsa **Play**. La corrida A inicia pausada en tick 0. Usa Reproducir/Pausar, Atrás, Adelante, Reinicio, Fin y el selector de velocidad. El panel derecho tiene desplazamiento vertical con la rueda del mouse.
-5. Para otra corrida, sal de Play, selecciona **SimulationRoot** y arrastra `Assets/Data/Traces/escenario_b.json`, `escenario_c.json` o tu trace validado al campo **Initial Trace** del componente **PlaybackController**. Vuelve a pulsar Play.
+   Escribe una semilla y pulsa **Simular**.
+4. Si el servidor no responde, el HUD muestra el error y reproduce el trace local de **Initial Trace**.
+   - La URL se cambia en **Server Url** del `PlaybackController`, en `SimulationRoot`.
+   - Por defecto es `http://127.0.0.1:8000`.
 
-**No es necesario crear prefabs, posicionar objetos ni asignar scripts manualmente.** El generador conecta cámara, HUD, controles, materiales, prefabs y trace. El mapa, las estructuras y los agentes se instancian al entrar en Play; es normal que no aparezcan en la escena antes de ejecutarla.
+### Con un trace local (sin servidor)
 
-Si falta la fuente, usa **Window > TextMeshPro > Import TMP Essential Resources** y repite el paso 3. Si el menú Harvest Sim no aparece, revisa primero los errores de compilación y la descarga del paquete en Console / Package Manager.
+Sal de Play, selecciona **SimulationRoot** y arrastra un trace de `Assets/Data/Traces/` al campo **Initial Trace** del `PlaybackController`. La escena trae `escenario_a.json`. Vuelve a pulsar Play.
 
-## Qué está implementado
+### Controles
 
-- Lectura y validación de los contratos 2.1 y 2.2, incluidos ids, tipos, coordenadas, capacidades y ticks.
-- Aplicación de cambios parciales sin perder valores anteriores; carga explícita 0, ticks vacíos y retroceso desde el inicio.
-- Cosecha, depósito acumulado, eventos del tick y mensajes enviados/entregados.
-- Reloj independiente de FPS, pausa, pasos, reinicio, final y velocidades 1/4/8/16 ticks/s.
-- Mapa XZ con norte +Z, cámara ortográfica y primitivas sin colliders ni simulación física.
-- HUD con agentes, cargas, cosecha, bodega, eventos, mensajes y métricas finales identificadas como tales.
-- Errores de carga visibles y reproducción detenida sin conservar un mapa parcial.
+- **Reproducción:** `Espacio` reproduce o pausa, `.` avanza un tick, `,` retrocede uno, `Inicio` / `Fin` van a los extremos. La velocidad se elige en el panel (1, 4, 8, 16 o 32 ticks/s).
+- **Cámara:**
+  - arrastrar con el botón derecho orbita;
+  - la rueda acerca o aleja;
+  - `WASD` o las flechas mueven la vista;
+  - `F` encuadra el campo;
+  - **Vista cenital** restablece la cámara.
+- **Movimiento:** se interpola entre ticks, siguiendo las curvas de las vueltas en los traces 2.4. Carga, estado, cosecha y mensajes cambian solo al avanzar un tick.
 
-| Carpeta | Responsabilidad |
+## Abrir el proyecto por primera vez
+
+1. En Unity Hub, activa una licencia de Editor y abre el proyecto con **Unity 6000.3.7f1**. La primera importación tarda: el clon no trae `Library/`.
+2. El manifest incluye `com.unity.nuget.newtonsoft-json` **3.2.2**, que Package Manager descarga solo. No copies DLL de Newtonsoft a `Assets`.
+3. La escena, los prefabs y los materiales ya están versionados. Si faltan, o para regenerarlos, usa el menú **Harvest Sim** (fuera de Play):
+   - **Crear o abrir escena MVP**;
+   - **Actualizar escena realista**;
+   - **Generar arte**.
+4. Si falta la fuente, usa **Window > TextMeshPro > Import TMP Essential Resources**. Si no aparece el menú Harvest Sim, revisa primero los errores de compilación en Console.
+
+## Traces incluidos
+
+`Assets/Data/Traces/` (detalle y comandos para regenerarlos en su [`README.md`](Assets/Data/Traces/README.md)):
+
+| Carpeta | Qué hay | Versión |
+|---|---|---|
+| raíz | Escenarios A, B y C y el fixture sintético | 2.1 |
+| `entrega2/` | D, E y F × 4 estrategias | 2.2 |
+| `terreno/` | G (El Pueblito) con `base` y `anticipada_plus`, y el ejemplo 2.3 | 2.3 |
+| `mejoras/` | M1: D y G con `anticipada`, `qlearning` y `sarsa` | 2.2 / 2.3 |
+| `hileras/` | G con hileras y G con descarga en marcha | 2.4 |
+
+Los traces se generan con `tools/exportar_traces_unity.py` de harvest_sim. Ese script los valida (checksums incluidos) antes de copiarlos. El cliente comprueba la estructura del checksum, pero no recalcula su SHA-256: un trace nuevo se pasa antes por `tools/validar_trace.py`.
+
+Si en harvest_sim cambia G a propósito (se regenera `tests/test_regresion_g.py`), hay que regenerar también los traces de G de aquí.
+
+## Cómo está hecho
+
+| Carpeta | Qué hace |
 |---|---|
-| `Assets/Scripts/Data` | `TraceData.cs`, `TraceLoader.cs`: modelos y validación |
-| `Assets/Scripts/Playback` | `TracePlayback.cs`: estado; `PlaybackController.cs`: reloj y comandos |
-| `Assets/Scripts/View` | `WorldView.cs`, `AgentView.cs`: objetos y coordenadas |
-| `Assets/Scripts/UI` | `SimulationHUD.cs`: presentación y enlaces de controles |
-| `Assets/Editor` | `HarvestSceneBuilder.cs`: montaje inicial de escena y prefabs |
-| `Assets/Data/Traces` | Fixture sintético y escenarios reales A/B/C |
-| `Assets/Tests` | Pruebas de contrato, comparación con Python y smoke test de escena |
+| `Assets/Scripts/Data` | `TraceData.cs` (modelos) y `TraceLoader.cs` (lectura y validación de los contratos 2.1–2.4) |
+| `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP) |
+| `Assets/Scripts/View` | Mundo y agentes: cuadrícula y relieve (`Grid`), terreno y formas del KML (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámara (`Camera`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
+| `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda y selector de escenario y estrategia |
+| `Assets/Editor` | Constructores de escena, HUD y arte; capturas en modo batch (`HarvestCapture`) |
+| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, HUD) y PlayMode (escena, controles, leyenda, prefabs) |
+| `docs/cultivo/` | KML del cultivo real de El Pueblito. La forma la convierte harvest_sim (`tools/kml_a_mapa.py`); aquí solo se dibuja |
 
-Las colecciones de `PlaybackState` pertenecen al reproductor: las vistas deben tratarlas como solo lectura. El trace cargado tampoco se modifica. La interpolación de posición y giro es solo visual; el estado lógico cambia al avanzar de tick.
+- Las colecciones de `PlaybackState` pertenecen al reproductor: las vistas las tratan como solo lectura.
+- El trace cargado no se modifica.
+- La interpolación es solo visual; el estado lógico cambia al avanzar de tick.
 
-## Verificación y límites
+## Pruebas y capturas en modo batch
 
-Verificado el 19 de noviembre de 2026:
+Con el Editor cerrado (si está abierto, copia el proyecto a otra carpeta y corre ahí):
 
-- Los cuatro traces pasan el validador Python, incluidos sus checksums.
-- **20 casos NUnit de datos pasaron ejecutados con Mono fuera del Editor**. Comparan todos los campos de **642 estados** reconstruidos por Python, además de retrocesos, reinicio y entradas inválidas.
-- Los scripts de runtime, Editor y pruebas compilan con Roslyn y las bibliotecas de Unity 6000.3.7f1; se comprobó con la DLL del paquete oficial Newtonsoft 3.2.2. La compilación externa emitió un aviso de compatibilidad de referencias netstandard 2.0/2.1; no es una ejecución dentro de Unity.
-- **Pendiente en esa verificación:** Test Runner dentro de Unity y revisión visual. Unity en batch informó `No valid Unity Editor license found. Please activate your license.`
+```bash
+~/Unity/Hub/Editor/6000.3.7f1/Editor/Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
+~/Unity/Hub/Editor/6000.3.7f1/Editor/Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
+~/Unity/Hub/Editor/6000.3.7f1/Editor/Unity -batchmode -projectPath . -quit \
+  -executeMethod HarvestSim.Editor.HarvestCapture.CaptureFromCommandLine \
+  -captureDir capturas -captureTrace Assets/Data/Traces/terreno/escenario_g__anticipada_plus__seed0.json -captureTick 600 [-captureHud]
+```
 
-Actualización de la segunda entrega: el lector de datos pasó **22 comprobaciones** con Mono, incluidas trazas 2.2 sintéticas; los scripts de runtime compilan con las bibliotecas de Unity. Unity en batch volvió a informar el 23 de noviembre que no hay licencia válida. Falta ejecutar el Test Runner y revisar cámara, panel y cliente HTTP en el Editor. Los traces reales D/E/F y el servidor dependen de la integración del equipo en `harvest_sim`.
+- Los mensajes `Curl error 7 ... port 8000` de PlayMode son esperados: las pruebas cubren el caso sin servidor.
+- **Ruido al correr Unity:** aparecen modificados `Assets/Art/Materials/Placa_Agente.mat` (TextMeshPro) y, con PlayMode, el atlas dinámico de `Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset`. No se suben: revisa el diff y restáuralos con `git restore`.
 
-Para comprobar desde Unity, primero genera la escena y después abre **Window > General > Test Runner**. Ejecuta **EditMode > Run All** y **PlayMode > Run All**. La prueba PlayMode abre HarvestPlayback y comprueba controles, reloj, reinicio visual, carga inválida y recarga sin duplicados.
+No hay CI en este repo. Cada PR a `dev` se verifica con estas pruebas.
 
-El cliente valida la estructura del checksum, pero no recalcula su SHA-256. Antes de incorporar un trace nuevo, ejecútalo por `tools/validar_trace.py` de harvest_sim. No confundir un archivo válido para dibujar con una simulación íntegramente validada por Python.
+## Más
 
-## Pendientes manuales para el equipo
-
-- Activar la licencia, abrir el proyecto y ejecutar el generador de escena una vez.
-- Ejecutar ambos grupos del Test Runner. Revisar Console y la interfaz a distintos tamaños de Game View; comprobar frente blanco, norte, texto B, leyenda y desplazamiento del panel.
-- Reproducir A/B/C y revisar visualmente primera espera, transferencia y depósito. Las cifras ya se compararon automáticamente; el render y los clics necesitan verificación en Editor.
-- Guardar y versionar los assets que genere Unity, junto con sus `.meta`. Incluye `Assets/Scenes/HarvestPlayback.unity`, `Assets/Prefabs/Harvest`, `Assets/Materials/Harvest` y los recursos TMP importados.
-- Si se requiere un ejecutable: añadir HarvestPlayback a **File > Build Profiles > Scene List**, seleccionarla como escena inicial y realizar un build. El generador no altera las escenas de build existentes. No se ha comprobado un build de escritorio.
-- Sustituir después los hijos Body/Front de los prefabs Harvester y Cart por modelos, conservando su raíz con AgentView, frente local +Z y escala de una celda. Los cambios de materiales y geometría no requieren modificar el lector.
-
-No se incluye exportación MP4/HTML, selector de archivos en runtime ni modelos definitivos.
-
-Consulta [PLAN_MVP_UNITY.md](PLAN_MVP_UNITY.md) para el contrato y las etapas del proyecto. La implementación usa texto agrupado para los agentes en lugar de un prefab AgentRow: no requiere asignaciones por agente.
+- [PLAN_MVP_UNITY.md](PLAN_MVP_UNITY.md): contrato y etapas originales del cliente.
+- Contrato del trace y decisiones: `docs/` de harvest_sim (`especificacion_*.md`, `decisiones.md`).
+- Arte de terceros y licencias: [`Assets/Art/CREDITOS.md`](Assets/Art/CREDITOS.md).
