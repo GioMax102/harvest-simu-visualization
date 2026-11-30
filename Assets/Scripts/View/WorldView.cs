@@ -25,6 +25,8 @@ namespace HarvestSim.Visualization
         public LotShapes Lots { get; private set; }
         /// <summary>Trayectorias suaves por los caminos (sin la escalera de la cuadrícula).</summary>
         public RoadRoutes Routes { get; private set; }
+        /// <summary>2.5: cruces de celda de k ticks para un movimiento continuo; null en las versiones anteriores.</summary>
+        public CellSpans Spans { get; private set; }
         public CoordinationArcs Arcs { get; private set; }
         public CameraRig Rig { get; private set; }
         public IReadOnlyDictionary<string, AgentView> Agents => agents;
@@ -47,6 +49,7 @@ namespace HarvestSim.Visualization
 
             Lots = LotShapes.From(Grid, data);
             Routes = RoadRoutes.Build(Grid, data);
+            Spans = CellSpans.From(data);
             Ground = new GroundBuilder();
             Ground.Build(Grid, art, cellsRoot, Lots);
             var cornObject = new GameObject("Maiz");
@@ -94,7 +97,8 @@ namespace HarvestSim.Visualization
                 Cues.Decisions.TryGetValue(pair.Key, out var decision);
                 // 2.4: vuelta de cabecera sobre la curva de Dubins; por camino, el tramo suave; si no, la celda del trace.
                 var pose = VehicleMotion.OnTrajectory(Grid, state, pair.Key, 0)
-                           ?? (Routes.TryPose(pair.Key, state.Tick, 0, out var smooth) ? smooth : VehicleMotion.At(Grid, value));
+                           ?? (Spans != null && Spans.TryPose(Grid, pair.Key, state.Tick, 0, out var crossing) ? crossing
+                               : Routes.TryPose(pair.Key, state.Tick, 0, out var smooth) ? smooth : VehicleMotion.At(Grid, value));
                 pair.Value.Render(value, pose, Cues.AlertText(pair.Key), proposal, HudFormat.DecisionCue(decision));
             }
             Arcs.Render(Cues, state, agents);
@@ -112,7 +116,8 @@ namespace HarvestSim.Visualization
                 // 2.4: en una vuelta de cabecera sigue la curva de Dubins del trace; por camino, la trayectoria suave del
                 // tramo; en el cultivo (y al entrar a él), recto celda a celda.
                 var pose = VehicleMotion.OnTrajectory(Grid, current, pair.Key, fraction)
-                           ?? (advancing && Routes.TryPose(pair.Key, current.Tick, fraction, out var smooth)
+                           ?? (advancing && Spans != null && Spans.TryPose(Grid, pair.Key, current.Tick, fraction, out var crossing) ? crossing
+                               : advancing && Routes.TryPose(pair.Key, current.Tick, fraction, out var smooth)
                                ? smooth
                                : VehicleMotion.Sample(Grid, current.Agents[pair.Key], next.Agents[pair.Key], fraction));
                 pair.Value.SetPose(pose);
@@ -220,7 +225,7 @@ namespace HarvestSim.Visualization
                 }
             }
             Ground?.Destroy(); Scenery?.Destroy(); Shapes?.Destroy(); Arcs?.Clear();
-            Ground = null; Scenery = null; Shapes = null; Arcs = null; Corn = null; Grid = null; Lots = null; Routes = null;
+            Ground = null; Scenery = null; Shapes = null; Arcs = null; Corn = null; Grid = null; Lots = null; Routes = null; Spans = null;
             agents.Clear(); trace = null; nextCues = null; nextCuesTick = -1; Cues = new TickCues();
         }
 

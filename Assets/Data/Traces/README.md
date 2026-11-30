@@ -86,3 +86,17 @@ Especificación: `harvest_sim/docs/especificacion_terreno.md` §14. Para regener
 python tools/exportar_traces_unity.py ../harvest-simu-visualization/Assets/Data/Traces/hileras \
   --escenarios escenario_g_hileras --estrategias base anticipada_plus --seed 0
 ```
+
+## `g_real/`: G realista, trace 2.5 (30 de noviembre de 2026)
+
+`escenario_g_real` (El Pueblito con máquinas reales: John Deere S7 700 y Kinze 1121 con 8R 410) con `base` y `anticipada_plus`, seed 0.
+
+El trace 2.5 agrega `mundo.segundos_por_tick` (1.44 s) y `mundo.unidad_grano = "kg"`. Cada máquina cruza una celda en k ticks: cosechadora cosechando 5, carro vacío 2 y cargado 3. Unity interpola el cruce completo (`CellSpans`), muestra el reloj real y las cargas en toneladas.
+
+Plan: `harvest_sim/docs/planes/plan_g_realista.md`. Para regenerar:
+
+```bash
+python tools/exportar_traces_unity.py ../harvest-simu-visualization/Assets/Data/Traces/g_real \
+  --escenarios escenario_g_real --estrategias base anticipada_plus --seed 0
+```
+

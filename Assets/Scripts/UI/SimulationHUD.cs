@@ -18,7 +18,8 @@ namespace HarvestSim.Visualization
     public sealed class SimulationHUD : MonoBehaviour
     {
         public static string LegendText => HudFormat.Legend;
-        public static readonly float[] Speeds = { 1, 4, 8, 16, 32 };
+        // 64 y 128: G realista (2.5) tiene ticks de 1.44 s, unas 5 veces más ticks que antes
+        public static readonly float[] Speeds = { 1, 4, 8, 16, 32, 64, 128 };
 
         [Header("Barra superior")]
         public RectTransform topBar;
@@ -185,7 +186,8 @@ namespace HarvestSim.Visualization
             if (trace != shownTrace) OnTraceChanged(trace);
             var world = controller ? controller.worldView : null;
             if (header) header.text = HudFormat.Subtitle(trace, controller ? controller.TraceLabel : null);
-            if (tickText) tickText.text = $"Tick <b>{state.Tick}</b> / {trace.TotalTicks}  <color={HudFormat.Muted}>{(paused ? "En pausa" : "Reproduciendo")} · {speed:g} ticks/s</color>";
+            string clock = trace.SecondsPerTick is double dt ? $" · <b>{HudFormat.Clock(state.Tick, dt)}</b>" : "";
+            if (tickText) tickText.text = $"Tick <b>{state.Tick}</b> / {trace.TotalTicks}{clock}  <color={HudFormat.Muted}>{(paused ? "En pausa" : "Reproduciendo")} · {speed:g} ticks/s</color>";
             if (playLabel) playLabel.text = paused ? "Reproducir" : "Pausar";
             if (playIcon && playSprite && pauseSprite) playIcon.sprite = paused ? playSprite : pauseSprite;
             SetInteractable(true);
@@ -229,7 +231,9 @@ namespace HarvestSim.Visualization
                 string fuentes = trace.World["geo"]?["atribucion"] is JValue atribucion
                     ? $"\n<size=80%><color={HudFormat.Muted}>{atribucion}</color></size>" : "";
                 worldText.text = $"Cosechadas <b>{state.Harvested.Count}</b>/{field} ({harvested * 100:0}%)\n" +
-                                 $"Grano entregado <b>{state.Delivered}</b>" + (expected > 0 ? $"/{expected:0}" : "") + transit + fuentes;
+                                 (trace.GrainInKg  // 2.5: kg en toneladas
+                                     ? $"Grano entregado <b>{HudFormat.Tons(state.Delivered)}</b>" + (expected > 0 ? $"/{HudFormat.Tons((int)expected)}" : "")
+                                     : $"Grano entregado <b>{state.Delivered}</b>" + (expected > 0 ? $"/{expected:0}" : "")) + transit + fuentes;
             }
             if (eventsText) eventsText.text = HudFormat.RecentEvents(trace, state.Tick);
         }
@@ -250,6 +254,7 @@ namespace HarvestSim.Visualization
         void OnTraceChanged(TraceData trace)
         {
             shownTrace = trace;
+            HudFormat.GrainInKg = trace.GrainInKg;
             if (metricsText) metricsText.text = HudFormat.Metrics(trace.Metrics);
             RebuildCards(trace);
             BuildMarks(trace);
