@@ -61,6 +61,7 @@ namespace HarvestSim.Editor
             string name = Path.GetFileNameWithoutExtension(tracePath);
 
             rig.ResetView(CameraMode.Orbit);
+            WarmUp(camera, width, height);
             files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_panorama.png")));
 
             var harvester = world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora");
@@ -118,6 +119,7 @@ namespace HarvestSim.Editor
             RenderTexture.ReleaseTemporary(target);
             var files = new List<string>();
             string name = Path.GetFileNameWithoutExtension(tracePath);
+            WarmUp(camera, width, height);
             files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_hud.png")));
             var harvester = world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora");
             if (harvester)
@@ -133,6 +135,21 @@ namespace HarvestSim.Editor
             EditorSceneManager.OpenScene(scene.path);
             foreach (var file in files) Debug.Log("Captura: " + file);
             return files;
+        }
+
+        /// <summary>
+        /// En modo batch el primer render de la escena sale con el terreno, el pasto y el maíz en negro (la
+        /// panorámica, que era la primera toma); las tomas siguientes salen bien. Se hacen unos renders que se
+        /// descartan para que URP termine de preparar materiales y texturas antes de la primera captura.
+        /// </summary>
+        static void WarmUp(Camera camera, int width, int height, int frames = 3)
+        {
+            var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var previous = camera.targetTexture;
+            camera.targetTexture = target;
+            for (int i = 0; i < frames; i++) camera.Render();
+            camera.targetTexture = previous;
+            RenderTexture.ReleaseTemporary(target);
         }
 
         static string Shot(Camera camera, WorldView world, int width, int height, string path)
