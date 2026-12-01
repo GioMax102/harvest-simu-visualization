@@ -48,8 +48,8 @@ namespace HarvestSim.Visualization
             Grid = FieldGrid.FromTrace(data, data.World["tamano_celda_m"] == null ? art.cellSize : null);
 
             Lots = LotShapes.From(Grid, data);
-            Routes = RoadRoutes.Build(Grid, data);
             Spans = CellSpans.From(data);
+            Routes = RoadRoutes.Build(Grid, data, Spans?.MaxTicks ?? 1);
             Ground = new GroundBuilder();
             Ground.Build(Grid, art, cellsRoot, Lots);
             var cornObject = new GameObject("Maiz");
@@ -96,9 +96,11 @@ namespace HarvestSim.Visualization
                 Cues.Proposals.TryGetValue(pair.Key, out string proposal);
                 Cues.Decisions.TryGetValue(pair.Key, out var decision);
                 // 2.4: vuelta de cabecera sobre la curva de Dubins; por camino, el tramo suave; si no, la celda del trace.
+                // 2.5: el tramo suave por camino va antes que el cruce celda a celda (si no, se vería la escalera).
                 var pose = VehicleMotion.OnTrajectory(Grid, state, pair.Key, 0)
-                           ?? (Spans != null && Spans.TryPose(Grid, pair.Key, state.Tick, 0, out var crossing) ? crossing
-                               : Routes.TryPose(pair.Key, state.Tick, 0, out var smooth) ? smooth : VehicleMotion.At(Grid, value));
+                           ?? (Routes.TryPose(pair.Key, state.Tick, 0, out var smooth) ? smooth
+                               : Spans != null && Spans.TryPose(Grid, pair.Key, state.Tick, 0, out var crossing) ? crossing
+                               : VehicleMotion.At(Grid, value));
                 pair.Value.Render(value, pose, Cues.AlertText(pair.Key), proposal, HudFormat.DecisionCue(decision));
             }
             Arcs.Render(Cues, state, agents);
@@ -115,10 +117,10 @@ namespace HarvestSim.Visualization
             {
                 // 2.4: en una vuelta de cabecera sigue la curva de Dubins del trace; por camino, la trayectoria suave del
                 // tramo; en el cultivo (y al entrar a él), recto celda a celda.
+                // 2.5: el tramo suave por camino va antes que el cruce celda a celda.
                 var pose = VehicleMotion.OnTrajectory(Grid, current, pair.Key, fraction)
-                           ?? (advancing && Spans != null && Spans.TryPose(Grid, pair.Key, current.Tick, fraction, out var crossing) ? crossing
-                               : advancing && Routes.TryPose(pair.Key, current.Tick, fraction, out var smooth)
-                               ? smooth
+                           ?? (advancing && Routes.TryPose(pair.Key, current.Tick, fraction, out var smooth) ? smooth
+                               : advancing && Spans != null && Spans.TryPose(Grid, pair.Key, current.Tick, fraction, out var crossing) ? crossing
                                : VehicleMotion.Sample(Grid, current.Agents[pair.Key], next.Agents[pair.Key], fraction));
                 pair.Value.SetPose(pose);
                 poses[pair.Key] = pose;

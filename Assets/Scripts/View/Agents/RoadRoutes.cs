@@ -13,6 +13,11 @@ namespace HarvestSim.Visualization
     /// Sincronía: el tramo empieza y termina en el centro exacto de su primera y última celda, en los mismos ticks
     /// que el trace, y la velocidad es constante dentro del tramo (la distancia total entre los ticks del tramo).
     /// Fuera de un tramo, o al entrar al cultivo, manda <see cref="VehicleMotion"/> (recto hacia la celda).
+    ///
+    /// Trace 2.5 (G realista): cada máquina tarda k ticks en cruzar una celda, así que un tramo se arma con las
+    /// llegadas a cada celda, separadas a lo más por <c>maxTicks</c> (el k más grande del trace, el mismo de
+    /// <see cref="CellSpans"/>); una espera más larga corta el tramo. El tramo empieza cuando el agente sale de su
+    /// primera celda, con la misma regla que <see cref="CellSpans"/>, y tiene prioridad sobre el cruce celda a celda.
     /// </summary>
     public sealed class RoadRoutes
     {
@@ -40,8 +45,11 @@ namespace HarvestSim.Visualization
 
         RoadRoutes(FieldGrid grid) { this.grid = grid; }
 
-        public static RoadRoutes Build(FieldGrid grid, TraceData trace)
+        /// <param name="maxTicks">Ticks máximos para cruzar una celda sin detenerse: 1 antes del 2.5; en el 2.5,
+        /// <see cref="CellSpans.MaxTicks"/>.</param>
+        public static RoadRoutes Build(FieldGrid grid, TraceData trace, int maxTicks = 1)
         {
+            maxTicks = Mathf.Max(1, maxTicks);
             var routes = new RoadRoutes(grid);
             if (grid == null || trace == null) return routes;
             if (trace.World?["geo"] is JObject geo && geo["formas"] is JObject formas && formas["caminos"] is JArray caminos)
@@ -57,7 +65,7 @@ namespace HarvestSim.Visualization
                         previous = point;
                     }
                 }
-            foreach (var pair in Timeline(trace)) routes.FindRuns(pair.Key, pair.Value);
+            foreach (var pair in Timeline(trace)) routes.FindRuns(pair.Key, pair.Value, maxTicks);
             return routes;
         }
 
@@ -89,24 +97,35 @@ namespace HarvestSim.Visualization
         bool RoadStep((Vector2Int cell, string orientation, bool known) a, (Vector2Int cell, string orientation, bool known) b) =>
             a.known && b.known && Mathf.Abs(a.cell.x - b.cell.x) + Mathf.Abs(a.cell.y - b.cell.y) == 1 && IsRoad(a.cell) && IsRoad(b.cell);
 
-        void FindRuns(string id, (Vector2Int cell, string orientation, bool known)[] poses)
+        void FindRuns(string id, (Vector2Int cell, string orientation, bool known)[] poses, int maxTicks)
         {
+            // Ticks en que el agente llega a una celda distinta de la anterior (antes del 2.5, uno por celda).
+            var arrivals = new List<int>();
+            for (int t = 0; t < poses.Length; t++)
+                if (poses[t].known && (arrivals.Count == 0 || poses[t].cell != poses[arrivals[^1]].cell)) arrivals.Add(t);
+            Vector2Int Cell(int i) => poses[arrivals[i]].cell;
+            bool Step(int i) => RoadStep(poses[arrivals[i]], poses[arrivals[i + 1]]);
+
             var list = new List<Run>();
-            int t = 0;
-            while (t < poses.Length - 1)
+            int a = 0;
+            while (a < arrivals.Count - 1)
             {
-                if (!RoadStep(poses[t], poses[t + 1])) { t++; continue; }
-                int start = t;
-                while (t < poses.Length - 1 && RoadStep(poses[t], poses[t + 1])) t++;
-                int end = t;
+                if (!Step(a)) { a++; continue; }
+                int start = a++;
+                // Sigue mientras avance por camino sin detenerse: a lo más maxTicks entre una llegada y la siguiente.
+                while (a < arrivals.Count - 1 && Step(a) && arrivals[a + 1] - arrivals[a] <= maxTicks) a++;
+                int end = a;
                 // Un tramo recto (sin cambio de dirección) ya se ve bien con VehicleMotion: se deja igual.
                 bool turns = false;
-                for (int k = start + 1; k < end && !turns; k++) turns = poses[k + 1].cell - poses[k].cell != poses[k].cell - poses[k - 1].cell;
+                for (int k = start + 1; k < end && !turns; k++) turns = Cell(k + 1) - Cell(k) != Cell(k) - Cell(k - 1);
                 if (!turns) continue;
                 var cells = new List<Vector2Int>();
-                for (int k = start; k <= end; k++) cells.Add(poses[k].cell);
-                var run = MakeRun(cells, FieldGrid.Heading(poses[start].orientation), FieldGrid.Heading(poses[end].orientation));
-                run.StartTick = start; run.EndTick = end;
+                for (int k = start; k <= end; k++) cells.Add(Cell(k));
+                // Sale de la primera celda a lo más maxTicks antes de llegar a la segunda (como CellSpans).
+                int startTick = Mathf.Max(arrivals[start], arrivals[start + 1] - maxTicks);
+                int endTick = arrivals[end];
+                var run = MakeRun(cells, FieldGrid.Heading(poses[startTick].orientation), FieldGrid.Heading(poses[endTick].orientation));
+                run.StartTick = startTick; run.EndTick = endTick;
                 list.Add(run);
             }
             if (list.Count > 0) { runs[id] = list; RunCount += list.Count; }

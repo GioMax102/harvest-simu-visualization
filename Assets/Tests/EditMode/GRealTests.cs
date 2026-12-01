@@ -81,6 +81,44 @@ namespace HarvestSim.Tests
             Assert.That(previous, Is.InRange(.85f, 1f));
         }
 
+        /// <summary>
+        /// En el 2.5 el carro tarda 2 o 3 ticks por celda: con la regla de un tick por celda no salía ningún tramo
+        /// suave y por camino se veía la escalera. Con los k ticks del trace sí salen, y empiezan y terminan en la
+        /// pose del trace.
+        /// </summary>
+        [Test]
+        public void RoadRunsWithSeveralTicksPerCell()
+        {
+            var trace = Load();
+            var grid = FieldGrid.FromTrace(trace);
+            var spans = CellSpans.From(trace);
+            Assert.That(RoadRoutes.Build(grid, trace).RunCount, Is.Zero, "un tick por celda: no hay tramos en el 2.5");
+            var routes = RoadRoutes.Build(grid, trace, spans.MaxTicks);
+            Assert.That(routes.RunCount, Is.GreaterThan(10));
+            var playback = new TracePlayback(trace);
+            int checkedRuns = 0;
+            for (int t = 0; t < trace.TotalTicks && checkedRuns < 8; t++)
+            {
+                if (!routes.TryRun("carro_1", t, out _, out int start, out int end) || start != t) continue;
+                checkedRuns++;
+                Assert.That(end - start, Is.GreaterThan(2), "el tramo dura varios ticks");
+                foreach (int k in new[] { start, end })
+                {
+                    playback.Seek(k);
+                    var at = VehicleMotion.At(grid, playback.State.Agents["carro_1"]);
+                    Assert.That(routes.TryPose("carro_1", k, 0, out var pose), Is.True);
+                    Assert.That((pose.Position - at.Position).magnitude, Is.LessThan(.01f), $"tick {k}");
+                }
+                for (int k = start; k < end; k++)
+                {
+                    playback.Seek(k);
+                    var agent = playback.State.Agents["carro_1"];
+                    Assert.That(grid.IsField(agent.X, agent.Y), Is.False, $"tick {k}: solo por camino");
+                }
+            }
+            Assert.That(checkedRuns, Is.GreaterThan(0));
+        }
+
         [Test]
         public void ClockAndTons()
         {
