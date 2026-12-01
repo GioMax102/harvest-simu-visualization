@@ -37,6 +37,7 @@ namespace HarvestSim.Visualization
             serverHealthy = false;
             yield return CheckHealth();
             if (serverHealthy) yield return GetScenarios();
+            if (serverHealthy) yield return GetFieldLimits();
             controller.hud.SetServerState(serverHealthy ? ServerState.Online : ServerState.Offline);
             SetBusy(false);
         }
@@ -46,6 +47,7 @@ namespace HarvestSim.Visualization
             busy = value;
             controller.hud.simulateButton.interactable = !value;
             controller.hud.refreshScenariosButton.interactable = !value;
+            SyncFieldButtons();
         }
 
         void LoadLocalAfterError(string message)
@@ -55,14 +57,23 @@ namespace HarvestSim.Visualization
                 ? "; trace local cargado." : "; no se pudo cargar el trace local: " + controller.hud.errorText.text));
         }
 
-        static IEnumerator Request(string url, int timeout, Action<string, string> completed)
+        static IEnumerator Request(string url, int timeout, Action<string, string> completed, string jsonBody = null)
         {
             UnityWebRequest request = null;
             UnityWebRequestAsyncOperation operation = null;
             string error = null;
             try
             {
-                request = UnityWebRequest.Get(url);
+                if (jsonBody == null) request = UnityWebRequest.Get(url);
+                else
+                {
+                    request = new UnityWebRequest(url, "POST")
+                    {
+                        uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(jsonBody)),
+                        downloadHandler = new DownloadHandlerBuffer()
+                    };
+                    request.SetRequestHeader("Content-Type", "application/json");
+                }
                 request.timeout = timeout;
                 operation = request.SendWebRequest();
             }
@@ -72,7 +83,8 @@ namespace HarvestSim.Visualization
                 if (error == null)
                 {
                     yield return operation;
-                    if (request.result != UnityWebRequest.Result.Success) error = request.error ?? "Error de conexión";
+                    if (request.result != UnityWebRequest.Result.Success)
+                        error = ErrorText(request.error, request.downloadHandler?.text);
                 }
                 string body = error == null ? request.downloadHandler.text : null;
                 completed(body, error);
@@ -195,6 +207,140 @@ namespace HarvestSim.Visualization
             }
             controller.hud.SetServerState(requestError == null ? ServerState.Online : ServerState.Offline);
             SetBusy(false);
+        }
+
+        /// <summary>El mensaje del servidor (FastAPI: {"detail": {"mensaje", "errores"}}) o el error de red.</summary>
+        public static string ErrorText(string networkError, string body)
+        {
+            try
+            {
+                var detail = string.IsNullOrEmpty(body) ? null : JObject.Parse(body)["detail"];
+                if (detail is JObject d)
+                    return (string)d["mensaje"] + (d["errores"] is JArray { Count: > 0 } e ? ": " + string.Join("; ", e.Select(x => x.ToString())) : "");
+                if (detail is JArray list && list.Count > 0) return (string)list[0]["msg"] ?? list[0].ToString();
+                if (detail != null) return detail.ToString();
+            }
+            catch (Exception) { }
+            return networkError ?? "Error de conexión";
+        }
+
+        // ---------------------------------------------------------------- campo nuevo (plan de costos y flota, F8)
+
+        [Tooltip("Cada cuántos segundos se pregunta por el avance de una recomendación.")]
+        public float recommendationPollSeconds = 2;
+        bool recommending;
+        string dashboardUrl;
+        (int harvesters, int carts)? recommendedFleet;
+
+        FieldPanel Field => controller && controller.hud ? controller.hud.fieldPanel : null;
+
+        void SyncFieldButtons()
+        {
+            if (Field) Field.SetBusy(busy, recommendedFleet != null && !recommending, dashboardUrl != null);
+            if (Field && Field.recommendButton) Field.recommendButton.interactable = !busy && !recommending;
+        }
+
+        IEnumerator GetFieldLimits()
+        {
+            if (!Field) yield break;
+            string body = null, requestError = null;
+            yield return Request((baseUrl ?? "").TrimEnd('/') + "/api/campos/limites", 5,
+                (response, error) => { body = response; requestError = error; });
+            try { Field.SetLimits(requestError == null ? FieldLimits.Parse(JToken.Parse(body)) : new FieldLimits()); }
+            catch (Exception) { Field.SetLimits(new FieldLimits()); }
+            SyncFieldButtons();
+        }
+
+        int Seed() => controller.hud.seedInput && int.TryParse(controller.hud.seedInput.text, out int seed) && seed >= 0 ? seed : 0;
+
+        public void SimulateField()
+        {
+            if (!Field) return;
+            if (!Field.TryRead(out var input, out string error)) { Field.ShowStatus(error); return; }
+            if (busy) { Field.ShowStatus("Espera a que termine la petición en curso."); return; }
+            StartCoroutine(SimulateFieldRoutine(input, Field.Harvesters, Field.Carts, Seed()));
+        }
+
+        IEnumerator SimulateFieldRoutine(FieldInput input, int harvesters, int carts, int seed)
+        {
+            SetBusy(true);
+            string what = $"{input.Hectares:0.#} ha con {harvesters}+{carts}";
+            controller.hud.SetServerState(ServerState.Simulating, $"Simulando {what}…");
+            Field.ShowStatus($"Simulando {what}… (100 ha tardan unos 3 min)");
+            string body = null, requestError = null;
+            yield return Request((baseUrl ?? "").TrimEnd('/') + "/api/simulaciones", Mathf.Max(60, simulationTimeout * 4),
+                (response, error) => { body = response; requestError = error; }, FieldRequests.SimulationBody(input, harvesters, carts, seed));
+            if (requestError == null) controller.LoadTraceJson(body, FieldRequests.TraceLabel(input, harvesters, carts, seed));
+            if (requestError != null || controller.Playback == null)
+            {
+                Field.ShowStatus("No se pudo simular el campo: " + (requestError ?? controller.hud.errorText.text));
+                controller.hud.SetServerState(requestError == null ? ServerState.Online : ServerState.Offline);
+            }
+            else
+            {
+                dashboardUrl = FieldRequests.SimulationDashboardUrl(baseUrl, input, harvesters, carts, seed);
+                Field.ShowStatus($"Listo: {what}. «Dashboard» abre sus costos y su ganancia en el navegador.");
+                controller.hud.SetServerState(ServerState.Online);
+            }
+            SetBusy(false);
+        }
+
+        public void RecommendFleet()
+        {
+            if (!Field) return;
+            if (!Field.TryRead(out var input, out string error)) { Field.ShowStatus(error); return; }
+            if (busy || recommending) { Field.ShowStatus("Espera a que termine la petición en curso."); return; }
+            StartCoroutine(RecommendRoutine(input));
+        }
+
+        IEnumerator RecommendRoutine(FieldInput input)
+        {
+            recommending = true; recommendedFleet = null;
+            SyncFieldButtons();
+            Field.ShowStatus("Pidiendo la recomendación…");
+            string root = (baseUrl ?? "").TrimEnd('/');
+            string body = null, requestError = null;
+            yield return Request(root + "/api/recomendaciones", 15, (response, error) => { body = response; requestError = error; },
+                FieldRequests.RecommendationBody(input, Field.Limits));
+            RecommendationStatus status = null;
+            if (requestError == null)
+            {
+                try { status = FieldRequests.ParseStatus(JToken.Parse(body)); }
+                catch (Exception e) { requestError = e.Message; }
+            }
+            if (status != null) dashboardUrl = FieldRequests.RecommendationDashboardUrl(baseUrl, status.Id);
+            while (requestError == null && status is { Finished: false })
+            {
+                Field.ShowStatus(FieldRequests.StatusText(status));
+                SyncFieldButtons();
+                yield return new WaitForSecondsRealtime(Mathf.Max(.2f, recommendationPollSeconds));
+                yield return Request(root + "/api/recomendaciones/" + Uri.EscapeDataString(status.Id), 10,
+                    (response, error) => { body = response; requestError = error; });
+                if (requestError != null) break;
+                try { status = FieldRequests.ParseStatus(JToken.Parse(body)); }
+                catch (Exception e) { requestError = e.Message; }
+            }
+            if (requestError != null) Field.ShowStatus("No se pudo recomendar: " + requestError);
+            else
+            {
+                recommendedFleet = status.Recommended;
+                Field.ShowStatus(FieldRequests.StatusText(status));
+            }
+            recommending = false;
+            SyncFieldButtons();
+        }
+
+        /// <summary>Simula la flota recomendada en el mismo campo, para verla trabajar.</summary>
+        public void PlayRecommended()
+        {
+            if (recommendedFleet is not (int c, int k) || !Field) return;
+            Field.SetFleet(c, k);
+            SimulateField();
+        }
+
+        public void OpenDashboard()
+        {
+            if (!string.IsNullOrEmpty(dashboardUrl)) Application.OpenURL(dashboardUrl);
         }
     }
 }

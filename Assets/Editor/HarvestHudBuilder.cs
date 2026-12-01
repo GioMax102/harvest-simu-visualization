@@ -51,6 +51,7 @@ namespace HarvestSim.Editor
             BuildSidePanel(hud, root);
             BuildBottomBar(hud, root);
             BuildCameraBar(hud, root);
+            BuildFieldPanel(hud, root);
             BuildTooltip(hud, root);
             hud.ClearError();
             hud.SetServerState(ServerState.Unknown);
@@ -79,6 +80,7 @@ namespace HarvestSim.Editor
             hud.simulateButton = TextButton("Simular", row, "Simular", Accent, AccentText, 110);
             hud.refreshScenariosButton = IconButton("ActualizarEscenarios", row, Icon("refresh"), 36, Control, out _);
             Tooltip(hud.refreshScenariosButton.gameObject, "Actualizar escenarios");
+            hud.fieldButton = FieldButton(row);
 
             var chip = Rect("Servidor", row);
             Layout(chip.gameObject, minWidth: 200, preferredHeight: 36);
@@ -87,6 +89,87 @@ namespace HarvestSim.Editor
             Layout(dot.gameObject, preferredWidth: 12, preferredHeight: 12);
             hud.serverDot = dot;
             hud.serverText = Label("Estado", chipRow, "Servidor", 13, TextMain);
+        }
+
+        static Button FieldButton(Component row)
+        {
+            var button = TextButton("CampoNuevo", row, "Campo nuevo", Control, TextMain, 130);
+            Tooltip(button.gameObject, "Campo rectangular: simular, recomendar flota y ver costos");
+            return button;
+        }
+
+        /// <summary>
+        /// Agrega el panel «Campo nuevo» (plan de costos y flota, F8) a un HUD que ya existe, sin reconstruir lo demás:
+        /// el botón en la barra superior y el panel. Si ya estaba, lo reemplaza.
+        /// </summary>
+        public static void AddFieldPanel(SimulationHUD hud)
+        {
+            font = hud.header ? hud.header.font : font;
+            EnsureSprites();
+            if (hud.fieldPanel) UnityEngine.Object.DestroyImmediate(hud.fieldPanel.gameObject);
+            if (hud.fieldButton) UnityEngine.Object.DestroyImmediate(hud.fieldButton.gameObject);
+            var row = hud.refreshScenariosButton.transform.parent;
+            hud.fieldButton = FieldButton(row);
+            hud.fieldButton.transform.SetSiblingIndex(hud.refreshScenariosButton.transform.GetSiblingIndex() + 1);
+            BuildFieldPanel(hud, hud.transform);
+            if (hud.tooltip) hud.tooltip.SetAsLastSibling();  // el tooltip queda encima del panel
+            EditorUtility.SetDirty(hud);
+        }
+
+        static void BuildFieldPanel(SimulationHUD hud, Transform root)
+        {
+            const float width = 380;
+            var panel = Panel("CampoNuevo", root, GlassSolid);
+            var rect = panel.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0, 1); rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(Margin, -Margin * 2 - TopHeight);
+            rect.sizeDelta = new Vector2(width, 0);
+            var column = VLayout(panel.gameObject, new RectOffset(16, 14, 10, 14), 10);
+            column.childForceExpandHeight = false;
+            panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var field = panel.gameObject.AddComponent<FieldPanel>();
+
+            var headerRow = HLayout(Rect("Encabezado", column).gameObject, new RectOffset(0, 0, 0, 0), 6);
+            Layout(headerRow.gameObject, preferredHeight: 28);
+            var heading = Label("Titulo", headerRow, "CAMPO NUEVO", 13, TextMuted, FontStyles.Bold);
+            heading.characterSpacing = 4;
+            Layout(heading.gameObject, flexibleWidth: 1);
+            field.closeButton = IconButton("Cerrar", headerRow, Icon("close"), 26, Control, out _);
+            Tooltip(field.closeButton.gameObject, "Cerrar");
+
+            TMP_InputField Number(Component row, string caption, float w, string placeholder, bool integer)
+            {
+                var input = Field(row, caption, w, parent => Input(caption, parent, ""));
+                input.contentType = integer ? TMP_InputField.ContentType.IntegerNumber : TMP_InputField.ContentType.DecimalNumber;
+                if (input.placeholder is TMP_Text p) p.text = placeholder;
+                return input;
+            }
+            var sizes = HLayout(Rect("Medidas", column).gameObject, new RectOffset(0, 0, 0, 0), 10);
+            field.lengthInput = Number(sizes, "Largo (m)", 110, "1000", false);
+            field.widthInput = Number(sizes, "Ancho (m)", 110, "1000", false);
+            field.deadlineInput = Number(sizes, "Plazo (días)", 110, "sin plazo", true);
+            field.summaryText = Label("Resumen", column, "", 13, TextMain);
+
+            var fleet = HLayout(Rect("Flota", column).gameObject, new RectOffset(0, 0, 0, 0), 10);
+            field.harvestersDropdown = Field(fleet, "Cosechadoras", 110, parent => Dropdown("Cosechadoras", parent, new List<string> { "1", "2", "3", "4" }));
+            field.cartsDropdown = Field(fleet, "Carros", 110, parent => Dropdown("Carros", parent, new List<string> { "1", "2", "3", "4" }));
+            field.harvestersDropdown.SetValueWithoutNotify(1); field.cartsDropdown.SetValueWithoutNotify(1);
+
+            var actions = HLayout(Rect("Acciones", column).gameObject, new RectOffset(0, 0, 0, 0), 8);
+            field.simulateButton = TextButton("SimularCampo", actions, "Simular", Accent, AccentText, 120);
+            field.recommendButton = TextButton("RecomendarFlota", actions, "Recomendar flota", Control, TextMain, 210);
+            Tooltip(field.recommendButton.gameObject, "Prueba varias flotas y elige la de mayor ganancia que termina en el plazo");
+            var more = HLayout(Rect("Resultado", column).gameObject, new RectOffset(0, 0, 0, 0), 8);
+            field.playRecommendedButton = TextButton("ReproducirRecomendada", more, "Reproducir recomendada", Control, TextMain, 210);
+            field.dashboardButton = TextButton("Dashboard", more, "Dashboard", Control, TextMain, 120);
+            Tooltip(field.dashboardButton.gameObject, "Abre costos, ganancia y flotas en el navegador");
+            foreach (var label in new[] { field.recommendButton, field.playRecommendedButton, field.dashboardButton })
+                label.GetComponentInChildren<TMP_Text>().fontSize = 13.5f;
+
+            field.statusText = Label("Estado", column, "Mide el campo, elige la flota y simula, o pide la flota recomendada.", 12.5f, TextMain);
+            field.statusText.textWrappingMode = TextWrappingModes.Normal;
+            hud.fieldPanel = field;
+            panel.gameObject.SetActive(false);
         }
 
         static void BuildToast(SimulationHUD hud, Transform root)

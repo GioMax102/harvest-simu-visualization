@@ -121,6 +121,28 @@ namespace HarvestSim.Editor
             string name = Path.GetFileNameWithoutExtension(tracePath);
             WarmUp(camera, width, height);
             files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_hud.png")));
+            if (hud.fieldPanel)
+            {
+                // F8: el panel «Campo nuevo» abierto, con el resultado real de 200 ha con plazo de 2 días (harvest_sim
+                // docs/decisiones.md, 2026-12-01) como ejemplo de lo que muestra al terminar una recomendación.
+                var panel = hud.fieldPanel;
+                panel.SetOpen(true);
+                panel.SetLimits(new FieldLimits());
+                panel.lengthInput.SetTextWithoutNotify("1414"); panel.widthInput.SetTextWithoutNotify("1414");
+                panel.deadlineInput.SetTextWithoutNotify("2");
+                panel.SetFleet(4, 3);
+                panel.RefreshSummary();
+                panel.ShowStatus(FieldRequests.StatusText(new RecommendationStatus
+                {
+                    Id = "r1", State = "terminada", Recommended = (4, 3), Profit = 3659196, Hours = 12.4, Tie = true,
+                    Discarded = "2+3 (21.3 h), 2+2 (23 h)"
+                }));
+                panel.SetBusy(false, true, true);
+                Canvas.ForceUpdateCanvases();
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_hud_campo.png")));
+                panel.SetOpen(false);
+                Canvas.ForceUpdateCanvases();
+            }
             var harvester = world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora");
             if (harvester)
             {
