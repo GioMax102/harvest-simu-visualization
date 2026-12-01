@@ -2,14 +2,15 @@
 
 Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com/JoelMEsc/harvest_sim): reproduce la corrida en 3D. **No decide nada**: no calcula rutas, ganadores de subasta ni física de cosecha; solo dibuja lo que dice el trace. La simulación de Python es la única fuente de verdad.
 
-> **Estado (30 de noviembre de 2026).**
+> **Estado (1 de diciembre de 2026).**
 > - **Lee los traces 2.1 a 2.5:**
 >   - escenarios A–F;
 >   - el campo real de El Pueblito (G) con relieve, caminos y formas del KML;
 >   - G con hileras, vueltas Dubins y descarga en marcha;
 >   - las decisiones del despacho aprendido M1;
 >   - G realista (2.5): máquinas reales, reloj en h:mm:ss, cargas en toneladas y movimiento continuo aunque cada máquina tarde k ticks por celda.
-> - **Pruebas en modo batch:** EditMode 90/90 y PlayMode 13/13.
+> - **Panel «Campo nuevo»** (recomendación de flota de harvest_sim): simula un campo rectangular, pide cuántas cosechadoras y carros rentar (con plazo), muestra el avance y abre el dashboard de costos en el navegador.
+> - **Pruebas en modo batch:** EditMode 108/108 y PlayMode 14/14, más una de punta a punta que corre solo con el servidor encendido.
 >
 > Unity **6000.3.7f1** (URP).
 
@@ -19,7 +20,7 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 
 1. En `harvest_sim`, con su entorno activo: `bash scripts/servidor.sh`.
    - Responde en `http://127.0.0.1:8000/api/salud`.
-   - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`.
+   - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`; para el panel «Campo nuevo», `/api/campos/limites`, `POST /api/simulaciones`, `POST /api/recomendaciones`, `/api/recomendaciones/{id}` y `/dashboard/…`.
 2. Abre este proyecto con Unity 6000.3.7f1 y la escena `Assets/Scenes/HarvestPlayback.unity`. Pulsa **Play**.
 3. En el panel, elige el escenario y la estrategia:
    - de coordinación: `base`, `subasta`, `anticipada`, `anticipada_plus`;
@@ -28,6 +29,17 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
    Escribe una semilla y pulsa **Simular**.
 4. Si el servidor no responde, el HUD muestra el error y reproduce el trace local de **Initial Trace**.
    - La URL se cambia en **Server Url** del `PlaybackController`, en `SimulationRoot`.
+
+### Campo nuevo y recomendación de flota
+
+Con el servidor encendido, el botón **Campo nuevo** de la barra superior abre un panel:
+- **Datos:** largo y ancho en metros (hasta 200 ha), plazo en días (vacío = sin plazo), cosechadoras y carros.
+- **Simular:** simula ese campo con esa flota (máquinas reales, trace 2.5) y lo reproduce.
+- **Recomendar flota:** el servidor prueba varias flotas y muestra el avance. Al terminar dice la recomendada, su ganancia y las que quedaron fuera del plazo. 100 ha tardan unos 6 min.
+- **Reproducir recomendada:** simula la flota recomendada.
+- **Dashboard:** abre en el navegador los costos, la ganancia y la comparación de flotas.
+
+El panel valida las medidas antes de pedir nada. Las cuentas y la recomendación las hace harvest_sim (`docs/resultados_finanzas.md`). Si la escena no tiene el panel: **Harvest Sim > Agregar panel Campo nuevo**.
    - Por defecto es `http://127.0.0.1:8000`.
 
 ### Con un trace local (sin servidor)
@@ -76,12 +88,12 @@ Si en harvest_sim cambia G a propósito (se regenera `tests/test_regresion_g.py`
 
 | Carpeta | Qué hace |
 |---|---|
-| `Assets/Scripts/Data` | `TraceData.cs` (modelos) y `TraceLoader.cs` (lectura y validación de los contratos 2.1–2.4) |
-| `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP) |
+| `Assets/Scripts/Data` | `TraceData.cs` (modelos) y `TraceLoader.cs` (lectura y validación de los contratos 2.1–2.5) |
+| `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP), `FieldRequests.cs` (peticiones del panel «Campo nuevo») |
 | `Assets/Scripts/View` | Mundo y agentes: cuadrícula y relieve (`Grid`), terreno y formas del KML (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámara (`Camera`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
-| `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda y selector de escenario y estrategia |
+| `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda, selector de escenario y estrategia, y panel «Campo nuevo» (`FieldPanel.cs`) |
 | `Assets/Editor` | Constructores de escena, HUD y arte; capturas en modo batch (`HarvestCapture`) |
-| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, HUD) y PlayMode (escena, controles, leyenda, prefabs) |
+| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, G realista, HUD, campo nuevo) y PlayMode (escena, controles, leyenda, prefabs, panel «Campo nuevo» y su prueba de punta a punta con el servidor) |
 | `docs/cultivo/` | KML del cultivo real de El Pueblito. La forma la convierte harvest_sim (`tools/kml_a_mapa.py`); aquí solo se dibuja |
 
 - Las colecciones de `PlaybackState` pertenecen al reproductor: las vistas las tratan como solo lectura.
