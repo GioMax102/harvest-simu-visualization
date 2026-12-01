@@ -82,6 +82,22 @@ namespace HarvestSim.Editor
             Debug.Log("Escena actualizada con la vista realista.");
         }
 
+        /// <summary>Agrega el panel «Campo nuevo» (costos y flota, F8) al HUD de la escena sin reconstruir lo demás.
+        /// En batch: -executeMethod HarvestSim.Editor.HarvestSceneBuilder.AddFieldPanel</summary>
+        [MenuItem("Harvest Sim/Agregar panel Campo nuevo")]
+        public static void AddFieldPanel()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena MVP».");
+            HarvestHudBuilder.AddFieldPanel(hud);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Panel «Campo nuevo» agregado a la escena.");
+        }
+
         /// <summary>Sustituye el HUD de la escena por el HUD superpuesto y lo conecta al controlador.</summary>
         static void ReplaceHud(PlaybackController controller)
         {

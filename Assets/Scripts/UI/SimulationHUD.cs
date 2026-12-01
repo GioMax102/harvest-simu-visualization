@@ -30,6 +30,10 @@ namespace HarvestSim.Visualization
         public Image serverDot;
         public TMP_Text serverText;
 
+        [Header("Campo nuevo (costos y flota)")]
+        public Button fieldButton;
+        public FieldPanel fieldPanel;
+
         [Header("Aviso")]
         public GameObject toast;
         public TMP_Text errorText;
@@ -126,6 +130,13 @@ namespace HarvestSim.Visualization
         {
             Listen(simulateButton, client.Simulate);
             Listen(refreshScenariosButton, client.RefreshScenarios);
+            if (!fieldPanel) return;
+            Listen(fieldButton, fieldPanel.Toggle);
+            Listen(fieldPanel.simulateButton, client.SimulateField);
+            Listen(fieldPanel.recommendButton, client.RecommendFleet);
+            Listen(fieldPanel.playRecommendedButton, client.PlayRecommended);
+            Listen(fieldPanel.dashboardButton, client.OpenDashboard);
+            fieldPanel.SetBusy(false, false, false);
         }
 
         /// <summary>Opciones del selector de estrategia (las que el servidor puede correr en el escenario elegido).</summary>
