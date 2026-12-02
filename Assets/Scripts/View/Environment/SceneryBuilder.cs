@@ -12,6 +12,34 @@ namespace HarvestSim.Visualization
     public sealed class SceneryBuilder
     {
         public const float SiloRadius = 4.2f, SiloHeight = 11f;
+
+        // Rocas de las arboledas de obstáculo con la roca escaneada (Gaussian splats, HarvestArt.rockSplat).
+        /// <summary>Alto de cada roca, en metros: un poco más que las rocas procedurales (0.44–1.2 m) para que se lean a media distancia junto a árboles de 9–15 m.</summary>
+        public const float RockMinHeight = .9f, RockMaxHeight = 1.8f;
+        /// <summary>La huella completa de la roca queda dentro de esta fracción del lado de la celda, medida desde su centro.</summary>
+        public const float RockCellMargin = .45f;
+        /// <summary>Inclinación máxima (grados), proporciones por eje y hundimiento en el suelo (fracción del alto).</summary>
+        public const float RockMaxTiltDeg = 10f, RockMinStretch = .85f, RockMaxStretch = 1.15f, RockSink = .06f;
+        /// <summary>Distancia libre entre la huella de una roca y el tronco de un árbol.</summary>
+        public const float TreeClearance = .6f;
+        /// <summary>Densidad mínima de las rocas de obstáculo (1 de cada N splats; sube si hace falta) y tope de splats entre todas ellas.</summary>
+        public const int ObstacleRockStride = 4, ObstacleSplatBudget = 1_500_000;
+
+        /// <summary>Una roca escaneada colocada en una celda de obstáculo (para pruebas y depuración).</summary>
+        public readonly struct ScannedRock
+        {
+            public readonly Vector2Int Cell;
+            public readonly Vector3 CellCenter, Position, Scale;
+            public readonly Quaternion Rotation;
+            public readonly float Height, TiltDeg, FootprintRadius;
+
+            public ScannedRock(Vector2Int cell, Vector3 cellCenter, Vector3 position, Quaternion rotation, Vector3 scale,
+                float height, float tiltDeg, float footprintRadius)
+            {
+                Cell = cell; CellCenter = cellCenter; Position = position; Rotation = rotation; Scale = scale;
+                Height = height; TiltDeg = tiltDeg; FootprintRadius = footprintRadius;
+            }
+        }
         readonly List<Mesh> meshes = new();
         readonly List<GameObject> objects = new();
         FieldGrid grid;
@@ -22,10 +50,21 @@ namespace HarvestSim.Visualization
         MeshBuilder steel, painted, bark, foliage, rock, wood, concrete;
 
         public IReadOnlyList<GameObject> Objects => objects;
+        public IReadOnlyList<ScannedRock> ScannedRocks => scannedRocks;
+        /// <summary>Densidad con que se dibujaron las rocas de obstáculo (0 si no hay roca escaneada).</summary>
+        public int ScannedRockStride { get; private set; }
+        public int ScannedRockSplats { get; private set; }
+
+        readonly List<ScannedRock> scannedRocks = new();
+        bool useScannedRocks;
+        float rockAssetHeight, rockAssetRadius;
+        int rockAssetCount;
 
         public void Build(FieldGrid layout, HarvestArt artSet, Transform parent, int seed = 11)
         {
             grid = layout; art = artSet; random = new System.Random(seed);
+            scannedRocks.Clear(); ScannedRockStride = 0; ScannedRockSplats = 0;
+            MeasureScannedRock();
             steel = new MeshBuilder(); painted = new MeshBuilder(); bark = new MeshBuilder(); foliage = new MeshBuilder();
             rock = new MeshBuilder(); wood = new MeshBuilder(); concrete = new MeshBuilder();
 
@@ -43,6 +82,94 @@ namespace HarvestSim.Visualization
             Emit("Rocas", rock, art.rockMaterial, ShadowCastingMode.On, parent);
             Emit("Cerca", wood, art.woodMaterial, ShadowCastingMode.On, parent);
             Emit("Patios", concrete, art.concreteMaterial, ShadowCastingMode.Off, parent);
+            EmitScannedRocks(parent);
+        }
+
+        /// <summary>
+        /// Mide la roca escaneada desde la cabecera del .splat.bytes: alto (descansa en y = 0) y radio horizontal de la
+        /// caja que la contiene, que es lo que se usa para que ninguna copia salga de su celda.
+        /// </summary>
+        void MeasureScannedRock()
+        {
+            useScannedRocks = false;
+            if (!art || !art.rockSplat) return;
+            try
+            {
+                var (count, bounds) = SplatAsset.ReadHeader(art.rockSplat.bytes);
+                float rx = Mathf.Max(Mathf.Abs(bounds.min.x), Mathf.Abs(bounds.max.x));
+                float rz = Mathf.Max(Mathf.Abs(bounds.min.z), Mathf.Abs(bounds.max.z));
+                rockAssetHeight = bounds.max.y;
+                rockAssetRadius = Mathf.Sqrt(rx * rx + rz * rz);
+                rockAssetCount = count;
+                useScannedRocks = count > 0 && rockAssetHeight > .01f;
+            }
+            catch (System.IO.InvalidDataException e)
+            {
+                Debug.LogWarning($"Roca escaneada inválida, se usan rocas procedurales: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Coloca una roca escaneada en la celda con alto, giro, inclinación y proporciones al azar (deterministas por la
+        /// semilla), de modo que su huella completa quede dentro de la celda y lejos de las rocas ya puestas en ella.
+        /// </summary>
+        bool PlaceScannedRock(Vector2Int cell, Vector3 center, List<ScannedRock> inCell)
+        {
+            float half = grid.CellSize * RockCellMargin;
+            float height = Range(RockMinHeight, RockMaxHeight);
+            float s = height / rockAssetHeight;
+            var scale = new Vector3(s * Range(RockMinStretch, RockMaxStretch), s, s * Range(RockMinStretch, RockMaxStretch));
+            float tilt = Range(0, RockMaxTiltDeg);
+            float footprint = rockAssetRadius * Mathf.Max(scale.x, scale.z) + height * Mathf.Sin(tilt * Mathf.Deg2Rad);
+            float limit = Mathf.Max(0, half - footprint);
+            float yaw = Range(0, 360), tiltAxis = Range(0, 360);
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                var p = center + new Vector3(Range(-limit, limit), 0, Range(-limit, limit));
+                bool clear = true;
+                foreach (var other in inCell)
+                    if (Flat(p - other.Position).magnitude < footprint + other.FootprintRadius) { clear = false; break; }
+                if (!clear) continue;
+                p.y = grid.GroundHeight(p) - RockSink * height;
+                var rotation = Quaternion.AngleAxis(tilt, Quaternion.Euler(0, tiltAxis, 0) * Vector3.right)
+                               * Quaternion.Euler(0, yaw, 0);
+                var rock = new ScannedRock(cell, center, p, rotation, scale, height, tilt, footprint);
+                inCell.Add(rock);
+                scannedRocks.Add(rock);
+                return true;
+            }
+            return false;
+        }
+
+        static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+
+        /// <summary>¿El punto deja libre <paramref name="clearance"/> alrededor de las rocas de la celda?</summary>
+        static bool AwayFromRocks(Vector3 p, List<ScannedRock> rocks, float clearance)
+        {
+            foreach (var rock in rocks)
+                if (Flat(p - rock.Position).magnitude < rock.FootprintRadius + clearance) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Crea las rocas escaneadas, todas con la misma densidad para compartir una sola malla. La densidad parte de
+        /// <see cref="ObstacleRockStride"/> y sube si el total pasaría de <see cref="ObstacleSplatBudget"/> (G tiene 66
+        /// celdas de obstáculo: con el escaneo completo serían ~24 millones de quads).
+        /// </summary>
+        void EmitScannedRocks(Transform parent)
+        {
+            if (scannedRocks.Count == 0) return;
+            long total = (long)scannedRocks.Count * rockAssetCount;
+            ScannedRockStride = Mathf.Max(ObstacleRockStride, (int)((total + ObstacleSplatBudget - 1) / ObstacleSplatBudget));
+            int perRock = (rockAssetCount + ScannedRockStride - 1) / ScannedRockStride;
+            ScannedRockSplats = perRock * scannedRocks.Count;
+            foreach (var rock in scannedRocks)
+            {
+                var r = SplatRenderer.Create(parent, art.rockSplat, rock.Position, rock.Rotation, rock.Scale,
+                    ScannedRockStride, art.splatMaterial);
+                r.name = $"Roca_Obstaculo_{rock.Cell.x}_{rock.Cell.y}";
+                objects.Add(r.gameObject);
+            }
         }
 
         void Emit(string name, MeshBuilder builder, Material material, ShadowCastingMode shadows, Transform parent)
@@ -152,19 +279,47 @@ namespace HarvestSim.Visualization
             }
         }
 
-        /// <summary>Obstáculo en bloque: arboleda con rocas.</summary>
+        /// <summary>
+        /// Obstáculo en bloque: arboleda con rocas. Con la roca escaneada se ponen primero 1 o 2 rocas por celda y los
+        /// árboles y arbustos evitan su huella; sin ella quedan las rocas procedurales de siempre.
+        /// </summary>
         void Grove(ObstacleGroup group)
         {
             float size = grid.CellSize;
+            var rocks = new List<ScannedRock>();
             foreach (var cell in group.Cells)
             {
                 var c = grid.CellToWorld(cell.x, cell.y);
+                if (!useScannedRocks)
+                {
+                    for (int i = 0; i < 3; i++)
+                        Tree(c + new Vector3(Range(-size * .32f, size * .32f), 0, Range(-size * .32f, size * .32f)), Range(9, 15), random.Next());
+                    for (int i = 0; i < 3; i++)
+                        Boulder(c + new Vector3(Range(-size * .4f, size * .4f), 0, Range(-size * .4f, size * .4f)), Range(.8f, 2.2f), random.Next());
+                    for (int i = 0; i < 3; i++)
+                        Shrub(c + new Vector3(Range(-size * .45f, size * .45f), 0, Range(-size * .45f, size * .45f)), Range(1.2f, 2.4f), random.Next());
+                    continue;
+                }
+
+                rocks.Clear();
+                int count = random.NextDouble() < .5 ? 1 : 2;
+                for (int i = 0; i < count; i++) PlaceScannedRock(new Vector2Int(cell.x, cell.y), c, rocks);
                 for (int i = 0; i < 3; i++)
-                    Tree(c + new Vector3(Range(-size * .32f, size * .32f), 0, Range(-size * .32f, size * .32f)), Range(9, 15), random.Next());
+                    PlaceAvoiding(c, size * .32f, rocks, TreeClearance, p => Tree(p, Range(9, 15), random.Next()));
                 for (int i = 0; i < 3; i++)
-                    Boulder(c + new Vector3(Range(-size * .4f, size * .4f), 0, Range(-size * .4f, size * .4f)), Range(.8f, 2.2f), random.Next());
-                for (int i = 0; i < 3; i++)
-                    Shrub(c + new Vector3(Range(-size * .45f, size * .45f), 0, Range(-size * .45f, size * .45f)), Range(1.2f, 2.4f), random.Next());
+                    PlaceAvoiding(c, size * .45f, rocks, 0, p => Shrub(p, Range(1.2f, 2.4f), random.Next()));
+            }
+        }
+
+        /// <summary>Busca hasta 8 veces un punto de la celda libre de rocas; si no hay, no pone nada.</summary>
+        void PlaceAvoiding(Vector3 center, float spread, List<ScannedRock> rocks, float clearance, System.Action<Vector3> place)
+        {
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                var p = center + new Vector3(Range(-spread, spread), 0, Range(-spread, spread));
+                if (!AwayFromRocks(p, rocks, clearance)) continue;
+                place(p);
+                return;
             }
         }
 
