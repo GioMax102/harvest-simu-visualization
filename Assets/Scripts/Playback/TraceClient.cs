@@ -125,15 +125,15 @@ namespace HarvestSim.Visualization
             }
             try
             {
-                var list = ParseScenarios(JToken.Parse(body));
-                strategiesByScenario = list.strategies;
-                controller.hud.SetScenarios(list.names);
+                // títulos, grupos, descripciones y estrategia sugerida (config/catalogo_escenarios.json en harvest_sim)
+                controller.hud.SetScenarios(ScenarioCatalog.Parse(JToken.Parse(body)));
                 if (controller.hud.scenarioDropdown && !strategiesListener)
                 {
                     controller.hud.scenarioDropdown.onValueChanged.AddListener(_ => SyncStrategies());
+                    if (controller.hud.strategyDropdown)
+                        controller.hud.strategyDropdown.onValueChanged.AddListener(_ => controller.hud.RefreshStrategyTooltip());
                     strategiesListener = true;
                 }
-                SyncStrategies();
                 controller.hud.ClearError();
             }
             catch (Exception error)
@@ -142,18 +142,11 @@ namespace HarvestSim.Visualization
             }
         }
 
-        Dictionary<string, List<string>> strategiesByScenario = new();
         bool strategiesListener;
 
-        /// <summary>Estrategias que el servidor puede correr en el escenario elegido (M1: las aprendidas solo
-        /// donde hay tabla entrenada).</summary>
-        void SyncStrategies()
-        {
-            var dropdown = controller.hud.scenarioDropdown;
-            if (!dropdown || dropdown.options.Count == 0) return;
-            string scenario = dropdown.options[dropdown.value].text;
-            if (strategiesByScenario.TryGetValue(scenario, out var names)) controller.hud.SetStrategies(names);
-        }
+        /// <summary>Al cambiar de escenario: sus estrategias (M1: las aprendidas solo donde hay tabla entrenada), con la
+        /// sugerida puesta, su descripción y la semilla según tenga azar.</summary>
+        void SyncStrategies() => controller.hud.ApplyScenarioSelection(suggestStrategy: true);
 
         /// <summary>Lee la respuesta de /api/escenarios: nombres y, por escenario, sus estrategias (si el servidor
         /// no las da por escenario, se usa la lista general "estrategias").</summary>
@@ -186,17 +179,23 @@ namespace HarvestSim.Visualization
                 controller.hud.ShowStatus("La semilla debe ser un entero no negativo.");
                 return;
             }
-            string scenario = controller.hud.scenarioDropdown.options[controller.hud.scenarioDropdown.value].text;
-            string strategy = controller.hud.strategyDropdown.options[controller.hud.strategyDropdown.value].text;
+            // el Id interno, no el texto de la opción (que es el título)
+            string scenario = controller.hud.SelectedScenarioId;
+            string strategy = controller.hud.SelectedStrategyId;
             StartCoroutine(GetTrace(scenario, strategy, seed));
         }
+
+        /// <summary>GET /api/escenarios/{id}/trace?seed=&amp;estrategia=, con los Id internos.</summary>
+        public static string TraceUrl(string baseUrl, string scenarioId, string strategyId, int seed) =>
+            (baseUrl ?? "").TrimEnd('/') + "/api/escenarios/" + Uri.EscapeDataString(scenarioId) +
+            "/trace?seed=" + seed + "&estrategia=" + Uri.EscapeDataString(strategyId);
 
         IEnumerator GetTrace(string scenario, string strategy, int seed)
         {
             SetBusy(true);
-            controller.hud.SetServerState(ServerState.Simulating, $"Simulando {scenario} · {strategy}…");
-            string url = (baseUrl ?? "").TrimEnd('/') + "/api/escenarios/" + Uri.EscapeDataString(scenario) +
-                         "/trace?seed=" + seed + "&estrategia=" + Uri.EscapeDataString(strategy);
+            string title = controller.hud.Catalog.Find(scenario)?.Title ?? scenario;
+            controller.hud.SetServerState(ServerState.Simulating, $"Simulando {title}…");
+            string url = TraceUrl(baseUrl, scenario, strategy, seed);
             string body = null, requestError = null;
             yield return Request(url, Mathf.Max(30, simulationTimeout), (response, error) => { body = response; requestError = error; });
             if (requestError == null) controller.LoadTraceJson(body, $"{scenario}__{strategy}__seed{seed}");
