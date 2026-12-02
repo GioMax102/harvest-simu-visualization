@@ -62,5 +62,11 @@ namespace HarvestSim.Visualization
         public Material grainStreamMaterial;
         [Tooltip("Shader propio Harvest/WindSway: el maíz se mece con el viento.")]
         public Material cornWindMaterial;
+
+        [Header("Accesibilidad (tecla V)")]
+        [Tooltip("FullScreenPassRendererFeature del renderer de URP para invertir colores y daltonismo; inactiva por defecto.")]
+        public UnityEngine.Rendering.Universal.ScriptableRendererFeature accessibilityFeature;
+        [Tooltip("Material con el shader Harvest/AccessibilityColor.")]
+        public Material accessibilityMaterial;
     }
 }

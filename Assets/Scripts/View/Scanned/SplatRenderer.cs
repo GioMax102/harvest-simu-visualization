@@ -114,6 +114,23 @@ namespace HarvestSim.Visualization
             int lodStride,
             Material sharedMaterial)
         {
+            return Create(parent, data, pos, Quaternion.Euler(0f, yawDeg, 0f), Vector3.one * scale, lodStride, sharedMaterial);
+        }
+
+        /// <summary>
+        /// Instancia un objeto escaneado con rotación completa y escala por eje (rocas de obstáculo: giro, inclinación
+        /// y proporciones distintas). El shader transforma el centro de cada splat con la matriz completa y escala su
+        /// radio con la escala promedio, así que una escala no uniforme moderada deforma la roca sin romper los splats.
+        /// </summary>
+        public static SplatRenderer Create(
+            Transform parent,
+            TextAsset data,
+            Vector3 pos,
+            Quaternion rotation,
+            Vector3 scale,
+            int lodStride,
+            Material sharedMaterial)
+        {
             if (data == null)
                 throw new ArgumentNullException(nameof(data), "Se requiere un TextAsset .splat.bytes para crear SplatRenderer.");
 
@@ -122,8 +139,8 @@ namespace HarvestSim.Visualization
                 go.transform.SetParent(parent, false);
 
             go.transform.localPosition = pos;
-            go.transform.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
-            go.transform.localScale = Vector3.one * scale;
+            go.transform.localRotation = rotation;
+            go.transform.localScale = scale;
 
             var renderer = go.AddComponent<SplatRenderer>();
             renderer.data = data;
@@ -196,8 +213,9 @@ namespace HarvestSim.Visualization
             var colors = new Color32[vertCount];
             var triangles = new int[triCount];
 
-            // Compensación moderada del radio cuando se omiten splats en LOD lejano.
-            float radiusComp = stride > 1 ? Mathf.Min(Mathf.Sqrt(stride), 1.85f) : 1f;
+            // Compensación del radio cuando se omiten splats: moderada en LOD lejano (≤ 3) y casi completa con
+            // densidades bajas (rocas de obstáculo, 1 de cada 4 a 16), para que la roca no se vea salpicada.
+            float radiusComp = stride <= 1 ? 1f : stride <= 3 ? Mathf.Min(Mathf.Sqrt(stride), 1.85f) : Mathf.Min(Mathf.Sqrt(stride), 3.6f);
             float maxRadius = 0f;
 
             var c0 = new Vector2(-1f, -1f);

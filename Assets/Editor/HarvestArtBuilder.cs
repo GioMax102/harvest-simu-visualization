@@ -74,6 +74,7 @@ namespace HarvestSim.Editor
             art.labelFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
             art.labelMaterial = LabelMaterial(art.labelFont);
             BuildCourseArt(art);
+            BuildAccessibility(art);
             EditorUtility.SetDirty(art);
 
             BuildVolumeProfile();
@@ -113,6 +114,48 @@ namespace HarvestSim.Editor
             art.stationKit = AssetDatabase.LoadAssetAtPath<StationKit>("Assets/Art/StationKit.asset");
             foreach (var m in new[] { art.terrainMaterial, art.splatMaterial, art.nightSkyMaterial, art.grainStreamMaterial, art.cornWindMaterial })
                 EditorUtility.SetDirty(m);
+        }
+
+        public const string RendererPath = "Assets/Settings/PC_Renderer.asset";
+        public const string AccessibilityFeatureName = "Accesibilidad_Color";
+
+        /// <summary>
+        /// Filtros de accesibilidad (AccessibilityFilters): material Harvest/AccessibilityColor y una
+        /// FullScreenPassRendererFeature en el renderer de PC, después del posproceso e <b>inactiva</b> por defecto,
+        /// así que la escena se ve igual mientras nadie active invertir o daltonismo. Idempotente.
+        /// </summary>
+        static void BuildAccessibility(HarvestArt art)
+        {
+            art.accessibilityMaterial = LoadOrCreate("Accesibilidad_Color", "Harvest/AccessibilityColor");
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            if (!data) { Debug.LogWarning("No se encontró " + RendererPath + ": sin invertir ni daltonismo."); return; }
+            var feature = data.rendererFeatures.OfType<FullScreenPassRendererFeature>().FirstOrDefault(f => f && f.name == AccessibilityFeatureName);
+            if (!feature)
+            {
+                feature = ScriptableObject.CreateInstance<FullScreenPassRendererFeature>();
+                feature.name = AccessibilityFeatureName;
+                AssetDatabase.AddObjectToAsset(feature, data);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId);
+                var so = new SerializedObject(data);
+                var list = so.FindProperty("m_RendererFeatures");
+                list.arraySize++;
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = feature;
+                var map = so.FindProperty("m_RendererFeatureMap");
+                map.arraySize++;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            feature.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.AfterRenderingPostProcessing;
+            feature.fetchColorBuffer = true;
+            feature.requirements = ScriptableRenderPassInput.None;
+            feature.passMaterial = art.accessibilityMaterial;
+            feature.passIndex = 0;
+            feature.SetActive(false);
+            EditorUtility.SetDirty(feature);
+            EditorUtility.SetDirty(data);
+            EditorUtility.SetDirty(art.accessibilityMaterial);
+            art.accessibilityFeature = feature;
         }
 
         static void ConfigureTextures()
