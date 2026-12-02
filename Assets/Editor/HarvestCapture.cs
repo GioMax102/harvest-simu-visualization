@@ -34,6 +34,7 @@ namespace HarvestSim.Editor
             HarvestArtBuilder.Build();
             catalogPath = Arg("-captureCatalog", null);  // respuesta guardada de GET /api/escenarios (títulos del selector)
             if (Array.IndexOf(args, "-captureHud") >= 0) CaptureHud(dir, trace, tick, width, height);
+            else if (Array.IndexOf(args, "-captureCourse") >= 0) CaptureCourse(dir, trace, tick, width, height);
             else Capture(dir, trace, tick, fraction, width, height);
         }
 
@@ -84,6 +85,105 @@ namespace HarvestSim.Editor
             rig.ResetView(CameraMode.Top);
             files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_cenital.png")));
 
+            world.Clear();
+            EditorSceneManager.OpenScene(scene.path);
+            foreach (var file in files) Debug.Log("Captura: " + file);
+            return files;
+        }
+
+        /// <summary>
+        /// Tomas del curso de gráficas (requisitos): cerros con heightmap, estación de ProBuilder, roca escaneada,
+        /// descarga con el sinfín, cámara de cabina, dron y modo noche. Busca un tick con una transferencia cerca de
+        /// <paramref name="tick"/> para que se vea el chorro de grano.
+        /// </summary>
+        public static List<string> CaptureCourse(string dir, string tracePath, int tick, int width, int height)
+        {
+            Directory.CreateDirectory(dir);
+            var scene = EditorSceneManager.OpenScene(HarvestSceneBuilder.ScenePath);
+            HarvestScenePreview.Clear();
+            var controller = UnityEngine.Object.FindFirstObjectByType<PlaybackController>();
+            var world = controller.worldView;
+            var data = TraceLoader.Parse(File.ReadAllText(tracePath));
+            WorldView.EditorCaptures = true;
+            var playback = new TracePlayback(data);
+            // un tick con transferencia (estacionaria o en marcha) a partir del pedido
+            int chosen = tick;
+            for (int t = tick; t < Math.Min(data.TotalTicks, tick + 4000); t++)
+            {
+                playback.Seek(t);
+                if (playback.State.Agents.Values.Any(a => a.Status is "TRANSFIRIENDO" or "RECIBIENDO_EN_MARCHA")) { chosen = t; break; }
+            }
+            playback.Seek(chosen);
+            world.Build(data);
+            world.Render(playback.State);
+            world.Extras?.Settle();
+            var camera = world.mapCamera;
+            camera.rect = new Rect(0, 0, 1, 1);
+            camera.aspect = width / (float)height;
+            var rig = world.Rig; var director = world.Director;
+            var files = new List<string>();
+            string name = Path.GetFileNameWithoutExtension(tracePath) + $"_t{chosen}";
+            void Pose(Vector3 position, Vector3 look)
+            {
+                rig.enabled = false; camera.orthographic = false;
+                camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(look - position, Vector3.up));
+            }
+            var area = world.Grid.WorldBounds;
+            float cell = world.Grid.CellSize;
+            rig.ResetView(CameraMode.Orbit);
+            WarmUp(camera, width, height, 4);
+            // 1) panorámica alta: el campo plano y los cerros de fondo
+            Pose(area.center + new Vector3(-area.size.x * .9f, Mathf.Max(area.size.x, area.size.z) * .45f, -area.size.z * 1.1f), area.center);
+            camera.farClipPlane = 8000;
+            files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_cerros.png")));
+            // 2) estación de trabajo
+            var station = world.StationPosition;
+            Pose(station + new Vector3(cell * 4.5f, cell * 2.2f, -cell * 1.5f), station + new Vector3(cell * 1.2f, 2, cell * 1.6f));
+            files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_estacion.png")));
+            // 3) roca escaneada
+            var rock = station + new Vector3(-cell * 2.4f, 0, cell * 1.2f);
+            rock.y = world.Grid.GroundHeight(rock);
+            Pose(rock + new Vector3(4.5f, 2.6f, -5.5f), rock + Vector3.up * 1.6f);
+            files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_roca.png")));
+            // 4) descarga: la cosechadora que transfiere, vista desde un costado
+            var harvester = world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora" &&
+                (playback.State.Agents[a.AgentId].Status == "TRANSFIRIENDO" ||
+                 playback.State.Agents.Values.Any(c => c.Status == "RECIBIENDO_EN_MARCHA")))
+                ?? world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora");
+            if (harvester)
+            {
+                var h = harvester.transform;
+                Pose(h.position - h.right * cell * 1.6f - h.forward * cell * 1.2f + Vector3.up * cell * .9f, h.position + Vector3.up * 2.5f - h.right * cell * .4f);
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_descarga.png")));
+                // 5) cabina y dron, con las poses del director de cámaras
+                if (director)
+                {
+                    director.PoseFor(ShotMode.PrimeraPersona, harvester, out var p1, out var r1, out var fov1);
+                    camera.transform.SetPositionAndRotation(p1, r1); camera.fieldOfView = fov1; camera.nearClipPlane = .1f;
+                    files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_cabina.png")));
+                    director.PoseFor(ShotMode.Dron, harvester, out var p2, out var r2, out var fov2);
+                    camera.transform.SetPositionAndRotation(p2, r2); camera.fieldOfView = fov2; camera.nearClipPlane = .3f;
+                    files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_dron.png")));
+                    camera.fieldOfView = 50;
+                }
+            }
+            // 6) noche: misma panorámica media, con faros y postes
+            var dayNight = world.Extras?.DayNight;
+            if (dayNight)
+            {
+                dayNight.SetNight(true, instant: true);
+                foreach (var nl in UnityEngine.Object.FindObjectsByType<NightLight>(FindObjectsSortMode.None)) nl.Apply(1);
+                Pose(station + new Vector3(cell * 6, cell * 2.5f, -cell * 5), station + new Vector3(0, 0, -cell * 3));
+                WarmUp(camera, width, height, 2);
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_noche.png")));
+                if (harvester)
+                {
+                    var h = harvester.transform;
+                    Pose(h.position - h.forward * cell * 3 + Vector3.up * cell * 1.4f + h.right * cell, h.position + h.forward * cell * 2);
+                    files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_curso_noche_cosechadora.png")));
+                }
+                dayNight.SetNight(false, instant: true);
+            }
             world.Clear();
             EditorSceneManager.OpenScene(scene.path);
             foreach (var file in files) Debug.Log("Captura: " + file);

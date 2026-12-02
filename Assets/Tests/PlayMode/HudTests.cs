@@ -44,8 +44,8 @@ namespace HarvestSim.Tests
             Assert.That(card.state.text, Does.Contain(AgentView.StatusText(state.Status)));
             card.button.onClick.Invoke();
             var view = controller.worldView.Agents[card.AgentId];
-            Assert.That(controller.worldView.Rig.Mode, Is.EqualTo(CameraMode.Follow));
-            Assert.That(controller.worldView.Rig.FollowTarget, Is.EqualTo(view.transform));
+            Assert.That(controller.worldView.Director.Mode, Is.EqualTo(ShotMode.Seguir));
+            Assert.That(controller.worldView.FollowedTransform, Is.EqualTo(view.transform));
             Assert.That(card.highlight.enabled, Is.True);
 
             // Plegar el panel deja el botón para reabrirlo.

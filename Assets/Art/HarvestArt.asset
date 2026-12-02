@@ -30,7 +30,23 @@ MonoBehaviour:
   harvesterPrefab: {fileID: 6536248862814057990, guid: 2ac9bdd32c995fa829d78278275b091f, type: 3}
   cartPrefab: {fileID: 8560572608192255350, guid: fed47ce2438367d7dbf3fde3f8a09433, type: 3}
   grainMaterial: {fileID: 2100000, guid: 3d3ecbf90fe42e34692856834b762dd8, type: 2}
-  markerMaterial: {fileID: 2100000, guid: 8a9cbf59f54e3a749b724360222c1dfb, type: 2}
+  markerMaterial: {fileID: 2100000, guid: 7ef9e746f2e625e44902c0ad6169fff7, type: 2}
   lineMaterial: {fileID: 2100000, guid: 1659726cb4cad6f4692b9cfc7277ec04, type: 2}
   labelFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   labelMaterial: {fileID: 2100000, guid: 2590bf42d0732d144b42a16ab6bc9653, type: 2}
+  hillsHeightmap: {fileID: 4900000, guid: 5bd4b8bc41583f547bf41f13f7cb90be, type: 3}
+  terrainMaterial: {fileID: 2100000, guid: 49dfa371a7b0e4747b87073b4cca06b1, type: 2}
+  terrainDiffuse:
+  - {fileID: 2800000, guid: 65368d9e378ceb34aa0395a10d997a25, type: 3}
+  - {fileID: 2800000, guid: 65368d9e378ceb34aa0395a10d997a25, type: 3}
+  - {fileID: 2800000, guid: 0c21fbad6454b8541a1260c7e5e8bf0c, type: 3}
+  terrainNormal:
+  - {fileID: 2800000, guid: e209c773d66fdad47b6d46f2502675df, type: 3}
+  - {fileID: 2800000, guid: e209c773d66fdad47b6d46f2502675df, type: 3}
+  - {fileID: 2800000, guid: 2d28d6b963aff9246bae2181a66ad5ee, type: 3}
+  rockSplat: {fileID: 4900000, guid: fd482095b99e106478e29aa963688044, type: 3}
+  splatMaterial: {fileID: 2100000, guid: fb3f337c6e50acd479bdccda1b38099c, type: 2}
+  stationKit: {fileID: 11400000, guid: 043c8b214ededcc4fbb75351752aba53, type: 2}
+  nightSkyMaterial: {fileID: 2100000, guid: 664f71ca4eae958498f3d9a7e395ab02, type: 2}
+  grainStreamMaterial: {fileID: 2100000, guid: 81f9ac338d31e6d4886858e1d2e0a4e6, type: 2}
+  cornWindMaterial: {fileID: 2100000, guid: 8046724b32f96e548a74e6d48af1de7d, type: 2}

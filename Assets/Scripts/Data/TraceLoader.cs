@@ -239,6 +239,15 @@ namespace HarvestSim.Visualization
                             Require(points.Count >= 2 && points.All(p => p is JArray q && q.Count == 3 &&
                                     q.All(v => v.Type is JTokenType.Float or JTokenType.Integer)), points.Path, "puntos [x, y, rumbo] (al menos 2)");
                             break;
+                        case "COMANDO":
+                            // M4 (harvest_sim, plan de tiempo real): un comando de una sesión en vivo (p. ej. cambiar la
+                            // estrategia). No sube la versión: se acepta desde la 2.2 y solo se muestra.
+                            Require(desde22, e.Path, "COMANDO requiere trace 2.2");
+                            string command = Text(e, "comando"), source = Text(e, "origen");
+                            Require(command is "estrategia" or "falla_mensajes", e.Path, "comando desconocido");
+                            Require(source is "bot" or "unity" or "dashboard" or "api", e.Path, "origen desconocido");
+                            Field(e, "parametros", JTokenType.Object);
+                            break;
                         case "DECISION_DESPACHO":
                             // M1: una decisión del despacho aprendido (harvest_sim, docs/especificacion_mejoras.md §M1).
                             Require(desde22, e.Path, "DECISION_DESPACHO requiere trace 2.2");

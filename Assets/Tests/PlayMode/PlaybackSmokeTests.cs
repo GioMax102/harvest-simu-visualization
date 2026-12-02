@@ -40,7 +40,8 @@ namespace HarvestSim.Tests
                         Assert.That(point.y, Is.InRange(0f, 1f));
                     }
             }
-            var sun = Object.FindFirstObjectByType<Light>();
+            // el sol es la luz direccional (ahora también hay faros y postes con luces puntuales y spot)
+            var sun = System.Array.Find(Object.FindObjectsByType<Light>(FindObjectsSortMode.None), l => l.type == LightType.Directional);
             Assert.That(sun, Is.Not.Null);
             Assert.That(sun.shadows, Is.Not.EqualTo(LightShadows.None));
             camera.ResetAspect();

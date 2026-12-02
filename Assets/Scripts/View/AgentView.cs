@@ -28,6 +28,8 @@ namespace HarvestSim.Visualization
         int capacity;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        static readonly int HoloColor = Shader.PropertyToID("_Color");   // shader propio Harvest/HoloRing
+        static readonly int HoloPulse = Shader.PropertyToID("_Pulse");
 
         public void Initialize(AgentData agent, Color identity, HarvestArt art, float cell, Camera camera)
         {
@@ -85,6 +87,8 @@ namespace HarvestSim.Visualization
         {
             if (!Marker) return;
             markerProperties.SetColor(BaseColor, color);
+            markerProperties.SetColor(HoloColor, color * 1.6f); // HDR: el anillo brilla con el bloom
+            markerProperties.SetFloat(HoloPulse, Restricted || Refueled ? 1f : 0f);
             Marker.SetPropertyBlock(markerProperties);
         }
 

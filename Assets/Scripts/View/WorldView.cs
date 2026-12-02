@@ -29,8 +29,18 @@ namespace HarvestSim.Visualization
         public CellSpans Spans { get; private set; }
         public CoordinationArcs Arcs { get; private set; }
         public CameraRig Rig { get; private set; }
+        /// <summary>Las siete cámaras y el minimapa (CameraDirector).</summary>
+        public CameraDirector Director { get; private set; }
+        /// <summary>Las capturas en batch (HarvestCapture) necesitan el director de cámaras fuera de Play.</summary>
+        public static bool EditorCaptures;
+        /// <summary>El vehículo que siguen las cámaras (Seguir, Dron, Cabina), o null.</summary>
+        public Transform FollowedTransform => Director && Director.Target ? Director.Target.transform : null;
+        /// <summary>Centro de la bodega en el mundo (para la cámara del tour).</summary>
+        public Vector3 StationPosition => Grid != null ? Grid.CellToWorld(Grid.Warehouse.x, Grid.Warehouse.y) : Vector3.zero;
         public IReadOnlyDictionary<string, AgentView> Agents => agents;
         public TickCues Cues { get; private set; } = new();
+        /// <summary>Cerros, estación, roca escaneada, noche y animaciones de vehículos (curso de gráficas).</summary>
+        public WorldExtras Extras { get; private set; }
 
         static readonly float[] HarvesterHues = { .11f, .02f, .86f, .16f, .95f, .07f };
         static readonly float[] CartHues = { .56f, .47f, .70f, .52f, .62f, .44f };
@@ -55,7 +65,7 @@ namespace HarvestSim.Visualization
             var cornObject = new GameObject("Maiz");
             cornObject.transform.SetParent(cellsRoot, false);
             Corn = cornObject.AddComponent<CornField>();
-            Corn.Build(Grid, data, art.cornMaterial, art.canopyMaterial, Lots);
+            Corn.Build(Grid, data, art.cornWindMaterial ? art.cornWindMaterial : art.cornMaterial, art.canopyMaterial, Lots);
 
             Scenery = new SceneryBuilder();
             Scenery.Build(Grid, art, structuresRoot);
@@ -82,10 +92,53 @@ namespace HarvestSim.Visualization
             if (!Rig) Rig = mapCamera.gameObject.AddComponent<CameraRig>();
             Rig.minDistance = Grid.CellSize;
             Rig.SetArea(Grid.WorldBounds, reset: true);
+            // En el editor (vista previa de la escena) no se agregan componentes a la cámara de la escena para no
+            // ensuciarla; las capturas en batch lo piden con EditorCaptures.
+            Director = mapCamera.GetComponent<CameraDirector>();
+            if (!Director && (Application.isPlaying || EditorCaptures)) Director = mapCamera.gameObject.AddComponent<CameraDirector>();
+            if (Director)
+            {
+                Director.Initialize(this, Rig);
+                Director.SetMode(ShotMode.Orbital, instant: true);
+            }
+            // Los extras (Terrain, luces, splats) ensucian la escena si se crean en la vista previa del editor:
+            // solo en Play y en las capturas en batch.
+            if (EditorCaptures && !Application.isPlaying) BuildExtras(data);
+            else if (Application.isPlaying) StartCoroutine(BuildExtrasLater(data));
         }
+
+        /// <summary>
+        /// En Play, los extras (Terrain, splats, luces) se arman un cuadro después de cargar el trace: así cargar un
+        /// escenario responde al instante y el primer cuadro no se congela.
+        /// </summary>
+        System.Collections.IEnumerator BuildExtrasLater(TraceData data)
+        {
+            yield return null;
+            if (trace != data) yield break; // se cargó otro trace mientras tanto
+            BuildExtras(data);
+            if (lastState != null) Extras?.Render(lastState, trace);
+        }
+
+        void BuildExtras(TraceData data)
+        {
+            try
+            {
+                Extras = new WorldExtras();
+                Extras.Build(this, data);
+            }
+            catch (Exception exc)
+            {
+                // Lo agregado es decorativo: si falla, la vista de la simulación sigue funcionando.
+                Debug.LogWarning("WorldView: no se pudieron construir los extras visuales: " + exc);
+                Extras = null;
+            }
+        }
+
+        PlaybackState lastState;
 
         public void Render(PlaybackState state)
         {
+            lastState = state;
             if (trace == null) return;
             Cues = TickCues.From(state.Events);
             Ground.Render(state.Harvested);
@@ -104,6 +157,7 @@ namespace HarvestSim.Visualization
                 pair.Value.Render(value, pose, Cues.AlertText(pair.Key), proposal, HudFormat.DecisionCue(decision));
             }
             Arcs.Render(Cues, state, agents);
+            Extras?.Render(state, trace);
         }
 
         /// <summary>Pose visual entre el tick actual y el siguiente. No cambia cargas, cosecha ni estados.</summary>
@@ -143,15 +197,22 @@ namespace HarvestSim.Visualization
         public void SetPerspective()
         {
             if (!Rig) return;
-            Rig.SetMode(CameraMode.Orbit);
-            Rig.Frame(snap: true);
+            if (Director) Director.SetMode(ShotMode.Orbital);
+            else Rig.SetMode(CameraMode.Orbit);
+            Rig.Frame(snap: !Director);
         }
 
-        public void ResetCamera() { if (Rig) Rig.ResetView(CameraMode.Top); }
+        public void ResetCamera()
+        {
+            if (Director) Director.SetMode(ShotMode.Cenital, instant: true);
+            if (Rig) Rig.ResetView(CameraMode.Top);
+        }
 
         public void FollowAgent(string id)
         {
-            if (Rig && agents.TryGetValue(id, out var view)) Rig.SetMode(CameraMode.Follow, view.transform);
+            if (!agents.TryGetValue(id, out var view)) return;
+            if (Director) Director.Follow(view);
+            else if (Rig) Rig.SetMode(CameraMode.Follow, view.transform);
         }
 
         /// <summary>Clic izquierdo sobre un vehículo (fuera del HUD): la cámara lo sigue.</summary>
@@ -211,7 +272,9 @@ namespace HarvestSim.Visualization
 
         public void FrameCamera(Camera camera)
         {
-            if (Rig && camera == mapCamera) Rig.Frame(snap: true);
+            if (!Rig || camera != mapCamera) return;
+            if (Director) Director.FrameField();
+            Rig.Frame(snap: true);
         }
 
         public void Clear()
@@ -226,7 +289,7 @@ namespace HarvestSim.Visualization
                     if (Application.isPlaying) Destroy(child); else DestroyImmediate(child);
                 }
             }
-            Ground?.Destroy(); Scenery?.Destroy(); Shapes?.Destroy(); Arcs?.Clear();
+            Ground?.Destroy(); Scenery?.Destroy(); Shapes?.Destroy(); Arcs?.Clear(); Extras?.Destroy(); Extras = null; lastState = null;
             Ground = null; Scenery = null; Shapes = null; Arcs = null; Corn = null; Grid = null; Lots = null; Routes = null; Spans = null;
             agents.Clear(); trace = null; nextCues = null; nextCuesTick = -1; Cues = new TickCues();
         }

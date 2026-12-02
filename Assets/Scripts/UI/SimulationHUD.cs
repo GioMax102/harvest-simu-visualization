@@ -287,7 +287,7 @@ namespace HarvestSim.Visualization
                 updatingTimeline = false;
             }
 
-            var followed = world && world.Rig ? world.Rig.FollowTarget : null;
+            var followed = world ? world.FollowedTransform : null;
             var cues = world ? world.Cues : TickCues.From(state.Events);
             foreach (var card in cards)
             {
@@ -412,7 +412,7 @@ namespace HarvestSim.Visualization
         {
             if (cards.Count == 0 || !controller || !controller.worldView) return;
             var world = controller.worldView;
-            var followed = world.Rig ? world.Rig.FollowTarget : null;
+            var followed = world.FollowedTransform;
             int current = cards.FindIndex(c => world.Agents.TryGetValue(c.AgentId, out var v) && v.transform == followed);
             Follow(cards[(current + 1) % cards.Count].AgentId);
         }

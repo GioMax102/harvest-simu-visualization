@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using HarvestSim.Visualization;
 using TMPro;
 using UnityEditor;
@@ -62,18 +63,56 @@ namespace HarvestSim.Editor
             EditorUtility.SetDirty(art.cornMaterial);
 
             var ring = SaveTexture(ProcTextures.Ring(), "Anillo.asset");
-            art.markerMaterial = Transparent("Marcador_Agente", ring);
+            // Anillo del agente con el shader propio Harvest/HoloRing (pulso y borde tipo holograma).
+            art.markerMaterial = LoadOrCreate("Marcador_Agente_Holo", "Harvest/HoloRing");
+            EditorUtility.SetDirty(art.markerMaterial);
+            _ = ring;
             art.lineMaterial = LineMaterial();
 
             art.harvesterPrefab = AssetDatabase.LoadAssetAtPath<AgentView>("Assets/Prefabs/Harvest/Harvester.prefab");
             art.cartPrefab = AssetDatabase.LoadAssetAtPath<AgentView>("Assets/Prefabs/Harvest/Cart.prefab");
             art.labelFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
             art.labelMaterial = LabelMaterial(art.labelFont);
+            BuildCourseArt(art);
             EditorUtility.SetDirty(art);
 
             BuildVolumeProfile();
             AssetDatabase.SaveAssets();
             return art;
+        }
+
+        /// <summary>
+        /// Arte del curso de gráficas: cerros con heightmap, roca escaneada, cielo nocturno, chorro de grano, maíz con
+        /// viento y la estación de ProBuilder. Los materiales con shaders propios quedan referenciados desde el arte, así
+        /// que el ejecutable los incluye (Shader.Find no basta en un build).
+        /// </summary>
+        static void BuildCourseArt(HarvestArt art)
+        {
+            art.hillsHeightmap = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Art/Terrain/RollingHills.r16.bytes");
+            art.terrainMaterial = LoadOrCreate("Terreno_Cerros", "Universal Render Pipeline/Terrain/Lit");
+            // capas del terreno: pasto (planos, igual que la planicie), pasto seco (laderas medias) y tierra (pendientes)
+            art.terrainDiffuse = new[] { "grass_ground", "grass_ground", "withered_grass" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexturesFolder}/{n}_diff_1k.jpg")).ToArray();
+            art.terrainNormal = new[] { "grass_ground", "grass_ground", "withered_grass" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexturesFolder}/{n}_nor_gl_1k.jpg")).ToArray();
+            art.rockSplat = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Art/Scanned/Roca.splat.bytes");
+            art.splatMaterial = LoadOrCreate("Roca_Escaneada_Splats", "Harvest/GaussianSplat");
+            // radio del billboard ≈ 2.6 σ y opacidad reforzada: con alpha-to-coverage, la roca se ve sólida
+            art.splatMaterial.SetFloat("_SplatScale", 1.9f);
+            art.splatMaterial.SetFloat("_Saturation", .55f); // el escaneo tiene un tinte violáceo de la captura; se apaga para que se lea como piedra
+            art.splatMaterial.SetFloat("_Brightness", .8f);
+            art.splatMaterial.SetFloat("_OpacityBoost", 4f);
+            art.nightSkyMaterial = LoadOrCreate("Cielo_Noche", "Harvest/NightSky");
+            art.grainStreamMaterial = LoadOrCreate("Chorro_Grano", "Harvest/GrainStream");
+            art.cornWindMaterial = LoadOrCreate("Maiz_Viento", "Harvest/WindSway");
+            var palette = art.cornMaterial ? art.cornMaterial.GetTexture("_BaseMap") : null;
+            if (palette) art.cornWindMaterial.SetTexture("_BaseMap", palette);
+            art.cornWindMaterial.enableInstancing = true;
+            art.cornWindMaterial.doubleSidedGI = true;
+            if (art.cornWindMaterial.HasProperty("_Cull")) art.cornWindMaterial.SetFloat("_Cull", (float)CullMode.Off);
+            art.stationKit = AssetDatabase.LoadAssetAtPath<StationKit>("Assets/Art/StationKit.asset");
+            foreach (var m in new[] { art.terrainMaterial, art.splatMaterial, art.nightSkyMaterial, art.grainStreamMaterial, art.cornWindMaterial })
+                EditorUtility.SetDirty(m);
         }
 
         static void ConfigureTextures()
