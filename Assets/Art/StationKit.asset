@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4bc917e610384c44b75e6499c63998b, type: 3}
+  m_Name: StationKit
+  m_EditorClassIdentifier: HarvestSim.Visualization::HarvestSim.Visualization.StationKit
+  nave: {fileID: 3505872105350442101, guid: 3995bd28eb7c93446bf7433d98adcc53, type: 3}
+  oficina: {fileID: 5910719710450647626, guid: c11a1ded24b615847bec9016247b3668, type: 3}
+  bascula: {fileID: 197913237572665141, guid: ffcc0f0e190854148819f2984018248f, type: 3}
+  tolva: {fileID: 4608114946430097295, guid: 7f4a46899e4f790409073795364b29c0, type: 3}
+  banda: {fileID: 2729811660079761902, guid: ac6853c10336a864ab892dbd5f60ea5a, type: 3}
+  cobertizo: {fileID: 3899106083711162531, guid: fb5bcee93d73a35409b43b1058f271c0, type: 3}
+  vidrioNoche: {fileID: 2100000, guid: 4e2b199a7a088824189c909b52a041de, type: 2}
