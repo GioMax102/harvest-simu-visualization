@@ -176,13 +176,16 @@ namespace HarvestSim.Visualization
             return parts.Length >= 3 ? parts[1] : null;
         }
 
-        /// <summary>"escenario_f · subasta · semilla 0". La estrategia sale del nombre de la corrida; si no, de config.politica.asignacion.</summary>
-        public static string Subtitle(TraceData trace, string label = null)
+        /// <summary>"escenario_f · subasta · semilla 0". La estrategia sale del nombre de la corrida; si no, de config.politica.asignacion.
+        /// Con el catálogo del servidor, el escenario y la estrategia van con su título: "El Pueblito · máquinas reales ·
+        /// Aviso anticipado + desde la bodega · semilla 0".</summary>
+        public static string Subtitle(TraceData trace, string label = null, ScenarioCatalog catalog = null)
         {
             string strategy = StrategyFromLabel(label) ?? (string)trace.Json["config"]?["politica"]?["asignacion"];
             string seed = trace.Json["meta"]?["seed"]?.ToString();
-            var parts = new List<string> { trace.Scenario };
-            if (!string.IsNullOrEmpty(strategy)) parts.Add(strategy);
+            var parts = new List<string> { catalog?.Find(trace.Scenario)?.Title ?? trace.Scenario };
+            if (!string.IsNullOrEmpty(strategy))
+                parts.Add(catalog != null && catalog.Strategies.ContainsKey(strategy) ? catalog.Strategy(strategy).Title : strategy);
             if (!string.IsNullOrEmpty(seed)) parts.Add("semilla " + seed);
             return string.Join(" · ", parts);
         }

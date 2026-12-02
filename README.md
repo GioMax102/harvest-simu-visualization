@@ -10,7 +10,8 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 >   - las decisiones del despacho aprendido M1;
 >   - G realista (2.5): máquinas reales, reloj en h:mm:ss, cargas en toneladas y movimiento continuo aunque cada máquina tarde k ticks por celda.
 > - **Panel «Campo nuevo»** (recomendación de flota de harvest_sim): simula un campo rectangular, pide cuántas cosechadoras y carros rentar (con plazo), muestra el avance y abre el dashboard de costos en el navegador.
-> - **Pruebas en modo batch:** EditMode 108/108 y PlayMode 14/14, más una de punta a punta que corre solo con el servidor encendido.
+> - **Selector de escenarios claro:** títulos en palabras, el recomendado primero, una sección «ESCENARIO» que explica cada uno y estrategias con nombres simples.
+> - **Pruebas en modo batch:** EditMode 115/115 y PlayMode 17/17, incluidas 2 de punta a punta que solo corren con el servidor encendido.
 >
 > Unity **6000.3.7f1** (URP).
 
@@ -22,13 +23,14 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
    - Responde en `http://127.0.0.1:8000/api/salud`.
    - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`; para el panel «Campo nuevo», `/api/campos/limites`, `POST /api/simulaciones`, `POST /api/recomendaciones`, `/api/recomendaciones/{id}` y `/dashboard/…`.
 2. Abre este proyecto con Unity 6000.3.7f1 y la escena `Assets/Scenes/HarvestPlayback.unity`. Pulsa **Play**.
-3. En el panel, elige el escenario y la estrategia:
-   - de coordinación: `base`, `subasta`, `anticipada`, `anticipada_plus`;
-   - aprendidas: `qlearning` y `sarsa`, solo en los escenarios que tienen tabla.
-
-   Escribe una semilla y pulsa **Simular**.
+3. Elige el escenario y la estrategia en la barra superior y pulsa **Simular**:
+   - **El escenario recomendado,** «El Pueblito · máquinas reales», viene primero y ya elegido. Después están las versiones de estudio de El Pueblito («Estudio · …») y los escenarios de prueba de las entregas («Prueba · A…F»).
+   - **La sección «ESCENARIO» del panel** explica el que elegiste: qué es, cuánto tarda y si la semilla cambia el resultado. Si no lo cambia, el campo de la semilla aparece desactivado.
+   - **Las estrategias** aparecen con su nombre en palabras («Aviso anticipado + desde la bodega (recomendada)»), con la sugerida ya puesta. Al pasar el cursor se ve qué hace y su nombre interno (`anticipada_plus`…). Las aprendidas (Q-learning y SARSA) solo aparecen donde hay tabla entrenada.
+   - Los textos vienen del servidor (`harvest_sim/config/catalogo_escenarios.json`). Sin servidor se ven los nombres internos.
 4. Si el servidor no responde, el HUD muestra el error y reproduce el trace local de **Initial Trace**.
    - La URL se cambia en **Server Url** del `PlaybackController`, en `SimulationRoot`.
+   - Por defecto es `http://127.0.0.1:8000`.
 
 ### Campo nuevo y recomendación de flota
 
@@ -39,12 +41,11 @@ Con el servidor encendido, el botón **Campo nuevo** de la barra superior abre u
 - **Reproducir recomendada:** simula la flota recomendada.
 - **Dashboard:** abre en el navegador los costos, la ganancia y la comparación de flotas.
 
-El panel valida las medidas antes de pedir nada. Las cuentas y la recomendación las hace harvest_sim (`docs/resultados_finanzas.md`). Si la escena no tiene el panel: **Harvest Sim > Agregar panel Campo nuevo**.
-   - Por defecto es `http://127.0.0.1:8000`.
+El panel valida las medidas antes de pedir nada. Las cuentas y la recomendación las hace harvest_sim (`docs/resultados_finanzas.md`). Si la escena no tiene el panel: **Harvest Sim > Agregar panel Campo nuevo**. Si no tiene el selector con la sección «ESCENARIO»: **Harvest Sim > Actualizar selector de escenarios**.
 
 ### Con un trace local (sin servidor)
 
-Sal de Play, selecciona **SimulationRoot** y arrastra un trace de `Assets/Data/Traces/` al campo **Initial Trace** del `PlaybackController`. La escena trae `escenario_a.json`. Vuelve a pulsar Play.
+Sal de Play, selecciona **SimulationRoot** y arrastra un trace de `Assets/Data/Traces/` al campo **Initial Trace** del `PlaybackController`. La escena trae `g_real/escenario_g_real__anticipada_plus__seed0.json`: El Pueblito con máquinas reales. Vuelve a pulsar Play.
 
 ### Controles
 

@@ -16,6 +16,8 @@ namespace HarvestSim.Editor
     /// </summary>
     public static class HarvestCapture
     {
+        static string catalogPath;
+
         public static void CaptureFromCommandLine()
         {
             var args = Environment.GetCommandLineArgs();
@@ -30,6 +32,7 @@ namespace HarvestSim.Editor
             float fraction = float.Parse(Arg("-captureFraction", ".5"), System.Globalization.CultureInfo.InvariantCulture);
             int width = int.Parse(Arg("-captureWidth", "1600")), height = int.Parse(Arg("-captureHeight", "900"));
             HarvestArtBuilder.Build();
+            catalogPath = Arg("-captureCatalog", null);  // respuesta guardada de GET /api/escenarios (títulos del selector)
             if (Array.IndexOf(args, "-captureHud") >= 0) CaptureHud(dir, trace, tick, width, height);
             else Capture(dir, trace, tick, fraction, width, height);
         }
@@ -102,6 +105,8 @@ namespace HarvestSim.Editor
             camera.targetTexture = target;
             camera.aspect = width / (float)height;
             hud.Bind(controller);
+            if (!string.IsNullOrEmpty(catalogPath) && File.Exists(catalogPath))
+                hud.SetScenarios(ScenarioCatalog.Parse(Newtonsoft.Json.Linq.JToken.Parse(File.ReadAllText(catalogPath))));
             controller.LoadTraceJson(File.ReadAllText(tracePath), Path.GetFileNameWithoutExtension(tracePath));
             controller.SeekTo(tick);
             hud.SetServerState(ServerState.Online);

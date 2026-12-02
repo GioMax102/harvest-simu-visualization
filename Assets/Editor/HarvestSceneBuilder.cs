@@ -49,8 +49,8 @@ namespace HarvestSim.Editor
             var hud = BuildHUD();
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
             controller.worldView = world; controller.hud = hud;
-            controller.initialTrace = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/Traces/escenario_a.json");
-            if (!controller.initialTrace) throw new FileNotFoundException("Falta Assets/Data/Traces/escenario_a.json");
+            controller.initialTrace = AssetDatabase.LoadAssetAtPath<TextAsset>(InitialTracePath);  // G real (selector de escenarios)
+            if (!controller.initialTrace) throw new FileNotFoundException("Falta " + InitialTracePath);
             controller.initialSpeed = 8;
             ConfigureWorld(world, camera, light);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -80,6 +80,28 @@ namespace HarvestSim.Editor
             BakeEnvironment();
             AssetDatabase.SaveAssets();
             Debug.Log("Escena actualizada con la vista realista.");
+        }
+
+        public const string InitialTracePath = "Assets/Data/Traces/g_real/escenario_g_real__anticipada_plus__seed0.json";
+
+        /// <summary>Plan del selector de escenarios (S2): selectores más anchos, tooltip de la estrategia, sección
+        /// «ESCENARIO» y G real como corrida inicial, sin reconstruir el HUD.
+        /// En batch: -executeMethod HarvestSim.Editor.HarvestSceneBuilder.UpgradeScenarioSelector</summary>
+        [MenuItem("Harvest Sim/Actualizar selector de escenarios")]
+        public static void UpgradeScenarioSelector()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena MVP».");
+            HarvestHudBuilder.UpgradeScenarioSelector(hud);
+            var controller = Object.FindFirstObjectByType<PlaybackController>(FindObjectsInactive.Include);
+            var initial = AssetDatabase.LoadAssetAtPath<TextAsset>(InitialTracePath);
+            if (controller && initial) { controller.initialTrace = initial; EditorUtility.SetDirty(controller); }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Selector de escenarios actualizado; corrida inicial: " + (initial ? InitialTracePath : "sin cambio"));
         }
 
         /// <summary>Agrega el panel «Campo nuevo» (costos y flota, F8) al HUD de la escena sin reconstruir lo demás.

@@ -30,6 +30,10 @@ namespace HarvestSim.Visualization
         public Image serverDot;
         public TMP_Text serverText;
 
+        [Header("Escenario elegido (selector de escenarios)")]
+        public TMP_Text scenarioInfoText;
+        public HudTooltip strategyTooltip;
+
         [Header("Campo nuevo (costos y flota)")]
         public Button fieldButton;
         public FieldPanel fieldPanel;
@@ -72,6 +76,10 @@ namespace HarvestSim.Visualization
         Vector4 lastInsets = new(-1, -1, -1, -1);
 
         public IReadOnlyList<HudAgentCard> Cards => cards;
+        /// <summary>Los escenarios del servidor (o solo sus nombres, sin servidor). Las opciones muestran títulos; el Id
+        /// interno es lo que se manda al servidor.</summary>
+        public ScenarioCatalog Catalog { get; private set; } = new();
+        readonly List<string> strategyIds = new();
         public ServerState Server { get; private set; } = ServerState.Unknown;
 
         public void Bind(PlaybackController value)
@@ -139,23 +147,87 @@ namespace HarvestSim.Visualization
             fieldPanel.SetBusy(false, false, false);
         }
 
-        /// <summary>Opciones del selector de estrategia (las que el servidor puede correr en el escenario elegido).</summary>
-        public void SetStrategies(List<string> names)
+        /// <summary>Id interno del escenario elegido (no el texto de la opción, que es su título).</summary>
+        public string SelectedScenarioId
         {
-            if (!strategyDropdown || names == null || names.Count == 0) return;
-            string current = strategyDropdown.options.Count > 0 ? strategyDropdown.options[strategyDropdown.value].text : null;
-            strategyDropdown.ClearOptions(); strategyDropdown.AddOptions(names);
-            int index = current == null ? -1 : names.IndexOf(current);
-            strategyDropdown.SetValueWithoutNotify(index >= 0 ? index : 0);
+            get
+            {
+                if (!scenarioDropdown || scenarioDropdown.options.Count == 0) return null;
+                int i = scenarioDropdown.value;
+                return i >= 0 && i < Catalog.Scenarios.Count ? Catalog.Scenarios[i].Id : scenarioDropdown.options[i].text;
+            }
         }
 
-        public void SetScenarios(List<string> names)
+        /// <summary>Id interno de la estrategia elegida.</summary>
+        public string SelectedStrategyId
         {
-            if (!scenarioDropdown) return;
-            string current = scenarioDropdown.options.Count > 0 ? scenarioDropdown.options[scenarioDropdown.value].text : null;
-            scenarioDropdown.ClearOptions(); scenarioDropdown.AddOptions(names);
-            int index = current == null ? -1 : names.IndexOf(current);
-            if (index >= 0) scenarioDropdown.SetValueWithoutNotify(index);
+            get
+            {
+                if (!strategyDropdown || strategyDropdown.options.Count == 0) return null;
+                int i = strategyDropdown.value;
+                return i >= 0 && i < strategyIds.Count ? strategyIds[i] : strategyDropdown.options[i].text;
+            }
+        }
+
+        public ScenarioInfo SelectedScenario => Catalog.Find(SelectedScenarioId);
+
+        /// <summary>Opciones del selector de estrategia (las que el servidor puede correr en el escenario elegido), con su
+        /// título. Conserva la elegida si sigue disponible; si no, la sugerida; si no, la primera.</summary>
+        public void SetStrategies(List<string> ids, string suggested = null)
+        {
+            if (!strategyDropdown || ids == null || ids.Count == 0) return;
+            string current = SelectedStrategyId;
+            strategyIds.Clear(); strategyIds.AddRange(ids);
+            strategyDropdown.ClearOptions();
+            strategyDropdown.AddOptions(ids.Select(id => Catalog.Strategy(id).Label).ToList());
+            int index = suggested != null ? ids.IndexOf(suggested) : -1;
+            if (index < 0 && current != null) index = ids.IndexOf(current);
+            strategyDropdown.SetValueWithoutNotify(index >= 0 ? index : 0);
+            RefreshStrategyTooltip();
+        }
+
+        /// <summary>Escenarios del servidor: el título en la opción, ordenados como los manda. Conserva el elegido; si no
+        /// había, elige el recomendado.</summary>
+        public void SetScenarios(ScenarioCatalog catalog)
+        {
+            if (!scenarioDropdown || catalog == null || catalog.Scenarios.Count == 0) return;
+            // solo cuenta como elección previa lo que vino de un catálogo; la opción de relleno de la escena no
+            string current = Catalog.Scenarios.Count > 0 ? SelectedScenarioId : null;
+            Catalog = catalog;
+            scenarioDropdown.ClearOptions();
+            scenarioDropdown.AddOptions(catalog.Scenarios.Select(sc => sc.Label).ToList());
+            int index = current == null ? -1 : catalog.Scenarios.FindIndex(sc => sc.Id == current);
+            if (index < 0) index = catalog.Scenarios.FindIndex(sc => sc.Recommended);
+            scenarioDropdown.SetValueWithoutNotify(Mathf.Max(0, index));
+            ApplyScenarioSelection(suggestStrategy: current == null || index < 0);
+        }
+
+        /// <summary>Sin servidor nuevo: solo los nombres.</summary>
+        public void SetScenarios(List<string> names) => SetScenarios(ScenarioCatalog.FromNames(names ?? new List<string>()));
+
+        /// <summary>Al cambiar de escenario: sus estrategias (con la sugerida si se pide), su descripción y la semilla.</summary>
+        public void ApplyScenarioSelection(bool suggestStrategy = true)
+        {
+            var info = SelectedScenario;
+            if (info != null && info.Strategies.Count > 0) SetStrategies(info.Strategies, suggestStrategy ? info.SuggestedStrategy : null);
+            if (scenarioInfoText)
+                scenarioInfoText.text = info == null || string.IsNullOrEmpty(info.Description) ? (info?.Title ?? "")
+                    : $"<b>{info.Title}</b>\n{info.Description}\n<color={HudFormat.Muted}>{ScenarioCatalog.Summary(info)}</color>";
+            if (seedInput)
+            {
+                bool seeded = info == null || info.Seeded;
+                seedInput.interactable = seeded;
+                if (!seeded) seedInput.SetTextWithoutNotify("0");  // sin azar la semilla no cambia nada: se manda 0
+            }
+        }
+
+        /// <summary>Al pasar el cursor por el selector de estrategia: qué hace y su nombre interno.</summary>
+        public void RefreshStrategyTooltip()
+        {
+            if (!strategyTooltip) return;
+            string id = SelectedStrategyId;
+            var info = Catalog.Strategy(id);
+            strategyTooltip.text = string.IsNullOrEmpty(info.Description) ? id : $"{info.Description} (nombre interno: {id})";
         }
 
         public void SetServerState(ServerState state, string detail = null)
@@ -196,7 +268,7 @@ namespace HarvestSim.Visualization
         {
             if (trace != shownTrace) OnTraceChanged(trace);
             var world = controller ? controller.worldView : null;
-            if (header) header.text = HudFormat.Subtitle(trace, controller ? controller.TraceLabel : null);
+            if (header) header.text = HudFormat.Subtitle(trace, controller ? controller.TraceLabel : null, Catalog);
             string clock = trace.SecondsPerTick is double dt ? $" · <b>{HudFormat.Clock(state.Tick, dt)}</b>" : "";
             if (tickText) tickText.text = $"Tick <b>{state.Tick}</b> / {trace.TotalTicks}{clock}  <color={HudFormat.Muted}>{(paused ? "En pausa" : "Reproduciendo")} · {speed:g} ticks/s</color>";
             if (playLabel) playLabel.text = paused ? "Reproducir" : "Pausar";
@@ -275,14 +347,14 @@ namespace HarvestSim.Visualization
         /// <summary>Los selectores muestran la corrida cargada, para volver a simularla o cambiar solo un parámetro.</summary>
         void SyncSelectors(TraceData trace)
         {
-            static void Select(TMP_Dropdown dropdown, string value)
+            int scenario = Catalog.Scenarios.FindIndex(sc => sc.Id == trace.Scenario);
+            if (scenarioDropdown && scenario >= 0 && scenario != scenarioDropdown.value)
             {
-                if (!dropdown || value == null) return;
-                int index = dropdown.options.FindIndex(o => o.text == value);
-                if (index >= 0) dropdown.SetValueWithoutNotify(index);
+                scenarioDropdown.SetValueWithoutNotify(scenario);
+                ApplyScenarioSelection(suggestStrategy: false);
             }
-            Select(scenarioDropdown, trace.Scenario);
-            Select(strategyDropdown, HudFormat.StrategyFromLabel(controller ? controller.TraceLabel : null));
+            int strategy = strategyIds.IndexOf(HudFormat.StrategyFromLabel(controller ? controller.TraceLabel : null));
+            if (strategyDropdown && strategy >= 0) { strategyDropdown.SetValueWithoutNotify(strategy); RefreshStrategyTooltip(); }
             string seed = trace.Json["meta"]?["seed"]?.ToString();
             if (seedInput && !string.IsNullOrEmpty(seed)) seedInput.SetTextWithoutNotify(seed);
         }

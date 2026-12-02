@@ -143,7 +143,14 @@ namespace HarvestSim.Tests
                 HarvestScenePreview.Build(controller);
                 view.pivot = new Vector3(1000, 1000, 1000);
                 HarvestScenePreview.FramePreview();
-                Assert.That(Vector3.Distance(view.pivot, Vector3.zero), Is.LessThan(100));
+                // el pivote queda sobre el campo de la vista previa, sea cual sea el trace inicial (G real es mucho más
+                // grande que la cuadrícula de A, así que no basta con «cerca del origen»)
+                var grid = Preview().Grid;
+                var center = (grid.CellToWorld(0, 0) + grid.CellToWorld(grid.Width - 1, grid.Height - 1)) / 2;
+                float radius = Mathf.Max(grid.Width, grid.Height) * grid.CellSize / 2 + 20;
+                var flat = new Vector2(view.pivot.x - center.x, view.pivot.z - center.z);
+                Assert.That(flat.magnitude, Is.LessThan(radius), "el pivote debe quedar sobre el campo");
+                Assert.That(Vector3.Distance(view.pivot, new Vector3(1000, 1000, 1000)), Is.GreaterThan(100), "se movió");
                 Assert.That(controller.worldView.mapCamera.transform.position, Is.EqualTo(cameraPosition));
             }
             finally

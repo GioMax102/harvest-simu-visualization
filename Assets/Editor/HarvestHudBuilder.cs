@@ -17,6 +17,8 @@ namespace HarvestSim.Editor
     {
         public const string UiFolder = "Assets/Art/UI";
         public const float PanelWidth = 380, Margin = 12, TopHeight = 64, BottomHeight = 92;
+        // selector de escenarios: caben los títulos del catálogo («Estudio · El Pueblito · hileras y descarga en marcha»)
+        public const float ScenarioWidth = 300, StrategyWidth = 260, ListWidth = 430;
 
         static readonly Color Glass = new(.07f, .09f, .08f, .84f);
         static readonly Color GlassSolid = new(.09f, .11f, .10f, .97f);
@@ -73,9 +75,12 @@ namespace HarvestSim.Editor
             Layout(title.gameObject, minWidth: 250, flexibleWidth: 1);
             Label("Nombre", title, "HARVEST SIM", 18, Accent, FontStyles.Bold);
             hud.header = Label("Subtitulo", title, "", 13, TextMuted);
+            ConfigureHeader(hud.header);
 
-            hud.scenarioDropdown = Field(row, "Escenario", 190, parent => Dropdown("Escenario", parent, new List<string> { "escenario_a" }));
-            hud.strategyDropdown = Field(row, "Estrategia", 160, parent => Dropdown("Estrategia", parent, new List<string> { "base", "subasta", "anticipada", "anticipada_plus", "qlearning", "sarsa" }));
+            hud.scenarioDropdown = Field(row, "Escenario", ScenarioWidth, parent => Dropdown("Escenario", parent, new List<string> { "escenario_a" }));
+            hud.strategyDropdown = Field(row, "Estrategia", StrategyWidth, parent => Dropdown("Estrategia", parent, new List<string> { "base", "subasta", "anticipada", "anticipada_plus", "qlearning", "sarsa" }));
+            hud.strategyTooltip = StrategyTooltip(hud.strategyDropdown);
+            ConfigureSelector(hud.scenarioDropdown); ConfigureSelector(hud.strategyDropdown);
             hud.seedInput = Field(row, "Semilla", 70, parent => Input("Semilla", parent, "0"));
             hud.simulateButton = TextButton("Simular", row, "Simular", Accent, AccentText, 110);
             hud.refreshScenariosButton = IconButton("ActualizarEscenarios", row, Icon("refresh"), 36, Control, out _);
@@ -219,6 +224,8 @@ namespace HarvestSim.Editor
             contentLayout.childForceExpandHeight = false;
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.viewport = viewport; scroll.content = content;
+
+            ScenarioSection(hud, content);
 
             Section(content, "AGENTES");
             var cards = VLayout(Rect("Tarjetas", content).gameObject, new RectOffset(0, 0, 0, 0), 6);
@@ -373,11 +380,102 @@ namespace HarvestSim.Editor
             return fill;
         }
 
-        static void Section(Component parent, string title)
+        static TMP_Text Section(Component parent, string title)
         {
             var label = Label("Seccion_" + title, parent, title, 11.5f, TextMuted, FontStyles.Bold);
             label.characterSpacing = 6;
             label.margin = new Vector4(0, 6, 0, 0);
+            return label;
+        }
+
+        /// <summary>Sección «ESCENARIO» del panel: título, descripción, cuánto tarda y si la semilla cambia algo.</summary>
+        static void ScenarioSection(SimulationHUD hud, Component content)
+        {
+            Section(content, "ESCENARIO");
+            hud.scenarioInfoText = Label("Escenario", content, "", 13, TextMain);
+            hud.scenarioInfoText.textWrappingMode = TextWrappingModes.Normal;
+        }
+
+        /// <summary>El texto del selector cerrado va en un renglón (cortado con «…» si no cabe) y la lista desplegada es
+        /// más ancha que el botón, para que se lean completos los títulos del catálogo.</summary>
+        static void ConfigureSelector(TMP_Dropdown dropdown)
+        {
+            if (!dropdown) return;
+            if (dropdown.captionText)
+            {
+                dropdown.captionText.textWrappingMode = TextWrappingModes.NoWrap;
+                dropdown.captionText.overflowMode = TextOverflowModes.Ellipsis;
+                dropdown.captionText.fontSize = 12.5f;
+            }
+            if (dropdown.itemText)
+            {
+                dropdown.itemText.textWrappingMode = TextWrappingModes.NoWrap;
+                dropdown.itemText.overflowMode = TextOverflowModes.Ellipsis;
+                dropdown.itemText.fontSize = 12.5f;
+            }
+            if (dropdown.template)
+            {
+                var template = dropdown.template;
+                template.anchorMin = new Vector2(0, template.anchorMin.y); template.anchorMax = new Vector2(0, template.anchorMax.y);
+                template.pivot = new Vector2(0, template.pivot.y);
+                template.sizeDelta = new Vector2(ListWidth, template.sizeDelta.y);
+                template.anchoredPosition = new Vector2(0, template.anchoredPosition.y);
+            }
+            EditorUtility.SetDirty(dropdown);
+        }
+
+        /// <summary>El subtítulo (escenario · estrategia · semilla) en un renglón, cortado con «…» antes de llegar a los
+        /// selectores: con los títulos del catálogo es más largo que el espacio del encabezado.</summary>
+        static void ConfigureHeader(TMP_Text header)
+        {
+            if (!header) return;
+            header.textWrappingMode = TextWrappingModes.NoWrap;
+            header.overflowMode = TextOverflowModes.Ellipsis;
+            EditorUtility.SetDirty(header);
+        }
+
+        static HudTooltip StrategyTooltip(TMP_Dropdown dropdown)
+        {
+            var tooltip = dropdown.gameObject.AddComponent<HudTooltip>();
+            tooltip.text = "Estrategia de despacho";
+            return tooltip;
+        }
+
+        /// <summary>
+        /// Plan del selector de escenarios (S2): aplica a un HUD que ya existe los selectores más anchos, el tooltip de
+        /// la estrategia y la sección «ESCENARIO» al principio del panel, sin reconstruir lo demás. Si ya estaban, no
+        /// los duplica.
+        /// </summary>
+        public static void UpgradeScenarioSelector(SimulationHUD hud)
+        {
+            font = hud.header ? hud.header.font : font;
+            EnsureSprites();
+            void Widen(TMP_Dropdown dropdown, float width)
+            {
+                if (!dropdown) return;
+                foreach (var element in new[] { dropdown.GetComponent<LayoutElement>(), dropdown.transform.parent.GetComponent<LayoutElement>() })
+                    if (element) element.preferredWidth = width;
+                EditorUtility.SetDirty(dropdown.gameObject);
+            }
+            Widen(hud.scenarioDropdown, ScenarioWidth);
+            Widen(hud.strategyDropdown, StrategyWidth);
+            ConfigureSelector(hud.scenarioDropdown); ConfigureSelector(hud.strategyDropdown);
+            ConfigureHeader(hud.header);
+            if (!hud.strategyTooltip && hud.strategyDropdown)
+            {
+                var existing = hud.strategyDropdown.GetComponent<HudTooltip>();  // Unity: «??» no respeta el null de los objetos
+                hud.strategyTooltip = existing ? existing : StrategyTooltip(hud.strategyDropdown);
+            }
+            if (!hud.scenarioInfoText && hud.agentCards)
+            {
+                var content = hud.agentCards.parent;
+                ScenarioSection(hud, content);
+                // al principio del panel, antes de «AGENTES»
+                var heading = content.Find("Seccion_ESCENARIO");
+                heading.SetSiblingIndex(0);
+                hud.scenarioInfoText.transform.SetSiblingIndex(1);
+            }
+            EditorUtility.SetDirty(hud);
         }
 
         static T Field<T>(Component row, string caption, float width, Func<Transform, T> create) where T : Component
