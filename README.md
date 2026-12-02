@@ -2,7 +2,7 @@
 
 Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com/JoelMEsc/harvest_sim): reproduce la corrida en 3D. **No decide nada**: no calcula rutas, ganadores de subasta ni física de cosecha; solo dibuja lo que dice el trace. La simulación de Python es la única fuente de verdad.
 
-> **Estado (1 de diciembre de 2026).**
+> **Estado (2 de diciembre de 2026).**
 > - **Lee los traces 2.1 a 2.5:**
 >   - escenarios A–F;
 >   - el campo real de El Pueblito (G) con relieve, caminos y formas del KML;
@@ -11,7 +11,19 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 >   - G realista (2.5): máquinas reales, reloj en h:mm:ss, cargas en toneladas y movimiento continuo aunque cada máquina tarde k ticks por celda.
 > - **Panel «Campo nuevo»** (recomendación de flota de harvest_sim): simula un campo rectangular, pide cuántas cosechadoras y carros rentar (con plazo), muestra el avance y abre el dashboard de costos en el navegador.
 > - **Selector de escenarios claro:** títulos en palabras, el recomendado primero, una sección «ESCENARIO» que explica cada uno y estrategias con nombres simples.
-> - **Pruebas en modo batch:** EditMode 115/115 y PlayMode 17/17, incluidas 2 de punta a punta que solo corren con el servidor encendido.
+> - **Requisitos del curso de Gráficas** (#20, detalle en [`docs/REQUISITOS_GRAFICAS.md`](docs/REQUISITOS_GRAFICAS.md)):
+>   - 7 cámaras y minimapa;
+>   - modo noche con luces;
+>   - cerros con heightmap;
+>   - estación de ProBuilder;
+>   - roca escaneada con Gaussian splatting;
+>   - shaders propios;
+>   - descarga animada.
+> - **Rocas escaneadas en los obstáculos:** las arboledas usan la roca escaneada, con tamaño, giro, inclinación y proporciones distintos en cada copia.
+> - **Filtros de visualización (tecla V):** brillo, contraste, saturación, invertir colores, ayuda para daltonismo y tamaño de la interfaz.
+> - **Pruebas en modo batch:** EditMode 141/141 y PlayMode 18. De estas, 2 son de punta a punta y solo corren con el servidor encendido.
+>
+> Para una demostración completa (simulación, servidor, Unity y bot), sigue la sección «Cómo probarlo» del [README de harvest_sim](https://github.com/JoelMEsc/harvest_sim#cómo-probarlo-demostración-paso-a-paso) y su `docs/manual_usuario.md`.
 >
 > Unity **6000.3.7f1** (URP).
 
@@ -37,7 +49,7 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 Con el servidor encendido, el botón **Campo nuevo** de la barra superior abre un panel:
 - **Datos:** largo y ancho en metros (hasta 200 ha), plazo en días (vacío = sin plazo), cosechadoras y carros.
 - **Simular:** simula ese campo con esa flota (máquinas reales, trace 2.5) y lo reproduce.
-- **Recomendar flota:** el servidor prueba varias flotas y muestra el avance. Al terminar dice la recomendada, su ganancia y las que quedaron fuera del plazo. 100 ha tardan unos 6 min.
+- **Recomendar flota:** el servidor prueba varias flotas y muestra el avance. Al terminar dice la recomendada, su ganancia y las que quedaron fuera del plazo. Un campo de 6 ha tarda segundos; 100 ha, unos 25 min.
 - **Reproducir recomendada:** simula la flota recomendada.
 - **Dashboard:** abre en el navegador los costos, la ganancia y la comparación de flotas.
 
@@ -49,14 +61,45 @@ Sal de Play, selecciona **SimulationRoot** y arrastra un trace de `Assets/Data/T
 
 ### Controles
 
-- **Reproducción:** `Espacio` reproduce o pausa, `.` avanza un tick, `,` retrocede uno, `Inicio` / `Fin` van a los extremos. La velocidad se elige en el panel (1, 4, 8, 16, 32, 64 o 128 ticks/s; las dos últimas sirven para G realista, que tiene unas 5 veces más ticks).
-- **Cámara:**
-  - arrastrar con el botón derecho orbita;
-  - la rueda acerca o aleja;
-  - `WASD` o las flechas mueven la vista;
-  - `F` encuadra el campo;
-  - **Vista cenital** restablece la cámara.
-- **Movimiento:** se interpola entre ticks, siguiendo las curvas de las vueltas en los traces 2.4. Carga, estado, cosecha y mensajes cambian solo al avanzar un tick.
+`H` (o `F1`) muestra todos los controles en pantalla.
+
+| Tecla | Acción |
+|---|---|
+| `Espacio` | Reproduce o pausa |
+| `,` / `.` | Retrocede o avanza un tick |
+| `Inicio` / `Fin` | Va a los extremos |
+| `1`–`7` | Cámara: libre, orbital, cenital, seguir, dron, primera persona, tour cinematográfico |
+| `C` / `Tab` | Siguiente cámara / siguiente vehículo |
+| `F` | Encuadra el campo |
+| `WASD`, `Q`/`E`, `Shift` | Mueve, baja o sube y acelera (cámara libre); clic derecho mira y la rueda acerca |
+| `M` | Minimapa |
+| `N` | Modo noche |
+| `V` | Filtros de visualización |
+
+- **Velocidad:** se elige en el panel: 1, 4, 8, 16, 32, 64 o 128 ticks/s. Las dos últimas sirven para G realista, que tiene unas 5 veces más ticks.
+- **Seguir un vehículo:** clic sobre él o sobre su tarjeta.
+- **Movimiento:**
+  - se interpola entre ticks y sigue las curvas de las vueltas en los traces 2.4;
+  - carga, estado, cosecha y mensajes cambian solo al avanzar un tick.
+
+### Filtros de visualización (accesibilidad)
+
+La tecla `V` abre el panel «Visualización»:
+
+| Control | Rango |
+|---|---|
+| Brillo | −2 a +2 EV |
+| Contraste | −50 a +80 |
+| Saturación | −100 (escala de grises) a +50 |
+| Invertir colores | sí o no |
+| Ayuda para daltonismo | ninguna, protanopía, deuteranopía, tritanopía |
+| Tamaño de la interfaz | 100, 125 o 150 % |
+
+- **Atajos:** «Normal» y «Alto contraste».
+- **Alcance:** los filtros afectan a toda la escena, incluido el minimapa. Los ajustes se guardan entre sesiones.
+- **En neutro no cambia nada:** brillo, contraste y saturación van en un volumen propio encima del de la escena, y se apaga.
+- **Invertir y daltonismo:** van en una `FullScreenPassRendererFeature` del renderer de PC, que solo corre si están activos.
+- **Si la escena no tiene la feature:** **Harvest Sim > Generar arte** la agrega.
 
 ## Abrir el proyecto por primera vez
 
@@ -91,8 +134,9 @@ Si en harvest_sim cambia G a propósito (se regenera `tests/test_regresion_g.py`
 |---|---|
 | `Assets/Scripts/Data` | `TraceData.cs` (modelos) y `TraceLoader.cs` (lectura y validación de los contratos 2.1–2.5) |
 | `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP), `FieldRequests.cs` (peticiones del panel «Campo nuevo») |
-| `Assets/Scripts/View` | Mundo y agentes: cuadrícula y relieve (`Grid`), terreno y formas del KML (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámara (`Camera`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
-| `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda, selector de escenario y estrategia, y panel «Campo nuevo» (`FieldPanel.cs`) |
+| `Assets/Scripts/View` | Mundo y agentes: cuadrícula y relieve (`Grid`), terreno, formas del KML, árboles y rocas de los obstáculos (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámaras y minimapa (`Camera`), modo noche y filtros de accesibilidad (`Lighting`), roca escaneada con Gaussian splats (`Scanned`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
+| `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda, selector de escenario y estrategia, panel «Campo nuevo» (`FieldPanel.cs`), ayuda (`HelpOverlay.cs`) y panel de filtros (`AccessibilityPanel.cs`) |
+| `Assets/Shaders` | Shaders propios: splats gaussianos, chorro de grano, maíz con viento, anillo holograma, cielo nocturno y filtro de accesibilidad |
 | `Assets/Editor` | Constructores de escena, HUD y arte; capturas en modo batch (`HarvestCapture`) |
 | `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, G realista, HUD, campo nuevo) y PlayMode (escena, controles, leyenda, prefabs, panel «Campo nuevo» y su prueba de punta a punta con el servidor) |
 | `docs/cultivo/` | KML del cultivo real de El Pueblito. La forma la convierte harvest_sim (`tools/kml_a_mapa.py`); aquí solo se dibuja |
@@ -112,6 +156,8 @@ Con el Editor cerrado (si está abierto, copia el proyecto a otra carpeta y corr
   -executeMethod HarvestSim.Editor.HarvestCapture.CaptureFromCommandLine \
   -captureDir capturas -captureTrace Assets/Data/Traces/terreno/escenario_g__anticipada_plus__seed0.json -captureTick 600 [-captureHud]
 ```
+
+Otras capturas: `-captureCourse` (requisitos del curso), `-captureRocks` (rocas de los obstáculos) y `-captureFilters` (los 8 filtros sobre la misma toma).
 
 - Los mensajes `Curl error 7 ... port 8000` de PlayMode son esperados: las pruebas cubren el caso sin servidor.
 - **Ruido al correr Unity:** aparecen modificados `Assets/Art/Materials/Placa_Agente.mat` (TextMeshPro) y, con PlayMode, el atlas dinámico de `Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset`. No se suben: revisa el diff y restáuralos con `git restore`.
