@@ -21,12 +21,12 @@ namespace HarvestSim.Visualization
             "SIMULACIÓN\n" +
             "  Espacio reproducir/pausa · , . tick anterior/siguiente · Inicio/Fin\n" +
             "VISTA\n" +
-            "  N modo noche · H ayuda";
+            "  N modo noche · V filtros de visualización (brillo, contraste, colores) · H ayuda";
 
         [Header("Contenido")]
         [TextArea(6, 16)]
         public string controlsText = DefaultControlsText;
-        public string hintText = "H: ayuda · C: cámara · N: noche";
+        public string hintText = "H: ayuda · C: cámara · N: noche · V: filtros";
         public TMP_FontAsset font;
 
         [Header("Presentación")]
@@ -195,7 +195,7 @@ namespace HarvestSim.Visualization
             hintRect.anchorMax = new Vector2(0.5f, 0f);
             hintRect.pivot = new Vector2(0.5f, 0f);
             hintRect.anchoredPosition = new Vector2(0f, 18f);
-            hintRect.sizeDelta = new Vector2(360f, 34f);
+            hintRect.sizeDelta = new Vector2(440f, 34f);
 
             var hintBg = hintGo.AddComponent<Image>();
             hintBg.color = new Color(0.06f, 0.08f, 0.11f, 0.72f);

@@ -40,6 +40,25 @@ namespace HarvestSim.Visualization
             return Load(textAsset.bytes);
         }
 
+        /// <summary>
+        /// Lee solo la cabecera: número de splats y caja que los contiene, sin decodificar el cuerpo. Sirve para
+        /// medir el objeto (colocar rocas sin que salgan de su celda) antes de armar ninguna malla.
+        /// </summary>
+        public static (int count, Bounds bounds) ReadHeader(byte[] bytes)
+        {
+            if (bytes == null) throw new ArgumentNullException(nameof(bytes), "El arreglo de bytes HSPL es nulo.");
+            if (bytes.Length < HeaderSize || bytes[0] != (byte)'H' || bytes[1] != (byte)'S' || bytes[2] != (byte)'P' || bytes[3] != (byte)'L')
+                throw new InvalidDataException("Cabecera HSPL inválida.");
+            if (BitConverter.ToUInt32(bytes, 4) != SupportedVersion)
+                throw new InvalidDataException($"Versión HSPL no soportada: {BitConverter.ToUInt32(bytes, 4)}.");
+            int count = (int)BitConverter.ToUInt32(bytes, 8);
+            var min = new Vector3(BitConverter.ToSingle(bytes, 12), BitConverter.ToSingle(bytes, 16), BitConverter.ToSingle(bytes, 20));
+            var max = new Vector3(BitConverter.ToSingle(bytes, 24), BitConverter.ToSingle(bytes, 28), BitConverter.ToSingle(bytes, 32));
+            var bounds = new Bounds();
+            bounds.SetMinMax(min, max);
+            return (count, bounds);
+        }
+
         /// <summary>Deserializa el arreglo binario HSPL validando magia, versión y tamaño.</summary>
         public static SplatAsset Load(byte[] bytes)
         {

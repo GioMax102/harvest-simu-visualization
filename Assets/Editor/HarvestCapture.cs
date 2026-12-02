@@ -35,6 +35,8 @@ namespace HarvestSim.Editor
             catalogPath = Arg("-captureCatalog", null);  // respuesta guardada de GET /api/escenarios (títulos del selector)
             if (Array.IndexOf(args, "-captureHud") >= 0) CaptureHud(dir, trace, tick, width, height);
             else if (Array.IndexOf(args, "-captureCourse") >= 0) CaptureCourse(dir, trace, tick, width, height);
+            else if (Array.IndexOf(args, "-captureRocks") >= 0) CaptureRocks(dir, trace, tick, width, height);
+            else if (Array.IndexOf(args, "-captureFilters") >= 0) CaptureFilters(dir, trace, tick, width, height);
             else Capture(dir, trace, tick, fraction, width, height);
         }
 
@@ -85,6 +87,106 @@ namespace HarvestSim.Editor
             rig.ResetView(CameraMode.Top);
             files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_cenital.png")));
 
+            world.Clear();
+            EditorSceneManager.OpenScene(scene.path);
+            foreach (var file in files) Debug.Log("Captura: " + file);
+            return files;
+        }
+
+        /// <summary>
+        /// Rocas escaneadas de los obstáculos: de cerca, a media distancia y desde arriba, sobre la arboleda con más
+        /// rocas, para revisar tamaño, que no salgan de la celda y que no se vean todas iguales.
+        /// </summary>
+        public static List<string> CaptureRocks(string dir, string tracePath, int tick, int width, int height)
+        {
+            Directory.CreateDirectory(dir);
+            var scene = EditorSceneManager.OpenScene(HarvestSceneBuilder.ScenePath);
+            HarvestScenePreview.Clear();
+            var world = UnityEngine.Object.FindFirstObjectByType<PlaybackController>().worldView;
+            var data = TraceLoader.Parse(File.ReadAllText(tracePath));
+            var playback = new TracePlayback(data); playback.Seek(tick);
+            WorldView.EditorCaptures = true;   // incluye los extras del curso (la roca grande de la bodega)
+            world.Build(data);
+            world.Render(playback.State);
+            var camera = world.mapCamera;
+            camera.rect = new Rect(0, 0, 1, 1);
+            camera.aspect = width / (float)height;
+            var files = new List<string>();
+            string name = Path.GetFileNameWithoutExtension(tracePath);
+            var rocks = world.Scenery.ScannedRocks;
+            Debug.Log($"Rocas escaneadas: {rocks.Count}, densidad 1/{world.Scenery.ScannedRockStride}, splats {world.Scenery.ScannedRockSplats}");
+            if (rocks.Count > 0)
+            {
+                // centro de la arboleda: promedio de las celdas con rocas, y la roca más cercana a él
+                var center = rocks.Aggregate(Vector3.zero, (s, r) => s + r.CellCenter) / rocks.Count;
+                var near = rocks.OrderBy(r => (r.CellCenter - center).sqrMagnitude).First();
+                float cell = world.Grid.CellSize;
+                WarmUp(camera, width, height);
+                world.Rig.SetOrbit(near.Position, 30, 18, cell * .9f);
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_rocas_cerca.png")));
+                world.Rig.SetOrbit(near.CellCenter, 210, 28, cell * 2.6f);
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_rocas_media.png")));
+                world.Rig.SetOrbit(center, 160, 35, cell * 7f);
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_rocas_arboleda.png")));
+                world.Rig.SetOrbit(near.CellCenter, 0, 89, cell * 2.2f);
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_rocas_arriba.png")));
+            }
+            // la roca grande de la bodega (densidad completa), para comparar el tono con las de obstáculo
+            var featured = world.StationPosition + new Vector3(-world.Grid.CellSize * 2.4f, 0, world.Grid.CellSize * 1.2f);
+            world.Rig.SetOrbit(featured, 30, 18, world.Grid.CellSize * 1.1f);
+            files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_roca_bodega.png")));
+            world.Clear();
+            EditorSceneManager.OpenScene(scene.path);
+            foreach (var file in files) Debug.Log("Captura: " + file);
+            return files;
+        }
+
+        /// <summary>
+        /// Filtros de visualización (tecla V) sobre la misma toma: normal, alto contraste, escala de grises, brillo bajo,
+        /// invertido y las tres ayudas para daltonismo. Sirve para revisarlos a ojo; no guarda PlayerPrefs.
+        /// </summary>
+        public static List<string> CaptureFilters(string dir, string tracePath, int tick, int width, int height)
+        {
+            Directory.CreateDirectory(dir);
+            var scene = EditorSceneManager.OpenScene(HarvestSceneBuilder.ScenePath);
+            HarvestScenePreview.Clear();
+            var world = UnityEngine.Object.FindFirstObjectByType<PlaybackController>().worldView;
+            var data = TraceLoader.Parse(File.ReadAllText(tracePath));
+            var playback = new TracePlayback(data); playback.Seek(tick);
+            world.Build(data);
+            world.Render(playback.State);
+            var camera = world.mapCamera;
+            camera.rect = new Rect(0, 0, 1, 1);
+            camera.aspect = width / (float)height;
+            world.Rig.ResetView(CameraMode.Orbit);
+            var filters = AccessibilityFilters.Create(null, world.art, withPanel: false, persist: false);
+            var files = new List<string>();
+            string name = Path.GetFileNameWithoutExtension(tracePath);
+            var takes = new (string label, AccessibilitySettings settings)[]
+            {
+                ("normal", AccessibilitySettings.Neutral),
+                ("alto_contraste", AccessibilitySettings.HighContrast),
+                ("grises", new AccessibilitySettings { saturation = -100, uiScale = 1 }),
+                ("brillo_bajo", new AccessibilitySettings { brightness = -1, uiScale = 1 }),
+                ("invertido", new AccessibilitySettings { invert = true, uiScale = 1 }),
+                ("protanopia", new AccessibilitySettings { vision = ColorVision.Protanopia, uiScale = 1 }),
+                ("deuteranopia", new AccessibilitySettings { vision = ColorVision.Deuteranopia, uiScale = 1 }),
+                ("tritanopia", new AccessibilitySettings { vision = ColorVision.Tritanopia, uiScale = 1 }),
+            };
+            try
+            {
+                foreach (var (label, settings) in takes)
+                {
+                    filters.Apply(settings, save: false);
+                    WarmUp(camera, width, height);
+                    files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_filtro_{label}.png")));
+                }
+            }
+            finally
+            {
+                filters.Restore();
+                UnityEngine.Object.DestroyImmediate(filters.gameObject);
+            }
             world.Clear();
             EditorSceneManager.OpenScene(scene.path);
             foreach (var file in files) Debug.Log("Captura: " + file);
