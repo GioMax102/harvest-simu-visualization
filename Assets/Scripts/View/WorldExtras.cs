@@ -20,6 +20,8 @@ namespace HarvestSim.Visualization
 
         public BackgroundHills Hills { get; private set; }
         public DayNightController DayNight { get; private set; }
+        /// <summary>Filtros de visualización (tecla V); solo existen en Play.</summary>
+        public AccessibilityFilters Filters { get; private set; }
 
         public void Build(WorldView view, TraceData trace)
         {
@@ -93,6 +95,9 @@ namespace HarvestSim.Visualization
                 help.transform.SetParent(view.structuresRoot, false);
                 help.AddComponent<HelpOverlay>();
                 objects.Add(help);
+                // Filtros de visualización (V): brillo, contraste, saturación, invertir, daltonismo y tamaño del HUD.
+                Filters = AccessibilityFilters.Create(view.structuresRoot, art);
+                objects.Add(Filters.gameObject);
             }
             // Postes de luz alrededor del campo (primitivas + luces que se encienden de noche).
             var bounds = grid.WorldBounds;

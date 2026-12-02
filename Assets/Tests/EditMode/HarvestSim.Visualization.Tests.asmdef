@@ -2,7 +2,10 @@
   "name": "HarvestSim.Visualization.Tests",
   "references": [
     "HarvestSim.Visualization",
-    "HarvestSim.Visualization.Editor"
+    "HarvestSim.Visualization.Editor",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "UnityEngine.UI"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

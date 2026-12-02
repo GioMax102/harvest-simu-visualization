@@ -50,3 +50,5 @@ MonoBehaviour:
   nightSkyMaterial: {fileID: 2100000, guid: 664f71ca4eae958498f3d9a7e395ab02, type: 2}
   grainStreamMaterial: {fileID: 2100000, guid: 81f9ac338d31e6d4886858e1d2e0a4e6, type: 2}
   cornWindMaterial: {fileID: 2100000, guid: 8046724b32f96e548a74e6d48af1de7d, type: 2}
+  accessibilityFeature: {fileID: 8904800334004407743, guid: f288ae1f4751b564a96ac7587541f7a2, type: 2}
+  accessibilityMaterial: {fileID: 2100000, guid: 1b550c7dc7a704d4594900cf84de7209, type: 2}
