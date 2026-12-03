@@ -2,7 +2,7 @@
 
 Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com/JoelMEsc/harvest_sim): reproduce la corrida en 3D. **No decide nada**: no calcula rutas, ganadores de subasta ni física de cosecha; solo dibuja lo que dice el trace. La simulación de Python es la única fuente de verdad.
 
-> **Estado (2 de diciembre de 2026).**
+> **Estado (3 de diciembre de 2026): presentación final.** Todo está en `main`, con la etiqueta `v1.0-final` (también en harvest_sim).
 > - **Lee los traces 2.1 a 2.5:**
 >   - escenarios A–F;
 >   - el campo real de El Pueblito (G) con relieve, caminos y formas del KML;
@@ -21,7 +21,10 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 >   - descarga animada.
 > - **Rocas escaneadas en los obstáculos:** las arboledas usan la roca escaneada, con tamaño, giro, inclinación y proporciones distintos en cada copia.
 > - **Filtros de visualización (tecla V):** brillo, contraste, saturación, invertir colores, ayuda para daltonismo y tamaño de la interfaz.
-> - **Pruebas en modo batch:** EditMode 141/141 y PlayMode 18. De estas, 2 son de punta a punta y solo corren con el servidor encendido.
+> - **Campo de pivote en medio círculo** (`medio_circulo/`, trace 2.5): un segundo campo real, con la configuración final de harvest_sim (máquinas reales, hileras, velocidad por suelo y descarga en marcha).
+> - **La estación de trabajo gira según el campo:** silos, nave, oficina y báscula quedan del lado de la bodega contrario al campo (`FieldGrid.StationYaw`). En El Pueblito y en A–F no cambia nada.
+> - **Niebla que no tapa el campo:** la cámara la ajusta a su distancia; empieza más allá de la orilla del campo y solo esfuma el horizonte (`CameraRig`, «Adaptive Fog»).
+> - **Pruebas en modo batch:** EditMode 145/145 y PlayMode 18/18 (3 de diciembre). De las de PlayMode, 2 son de punta a punta y solo prueban algo con el servidor encendido.
 >
 > Para una demostración completa (simulación, servidor, Unity y bot), sigue la sección «Cómo probarlo» del [README de harvest_sim](https://github.com/JoelMEsc/harvest_sim#cómo-probarlo-demostración-paso-a-paso) y su `docs/manual_usuario.md`.
 >
@@ -36,7 +39,7 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
    - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`; para el panel «Campo nuevo», `/api/campos/limites`, `POST /api/simulaciones`, `POST /api/recomendaciones`, `/api/recomendaciones/{id}` y `/dashboard/…`.
 2. Abre este proyecto con Unity 6000.3.7f1 y la escena `Assets/Scenes/HarvestPlayback.unity`. Pulsa **Play**.
 3. Elige el escenario y la estrategia en la barra superior y pulsa **Simular**:
-   - **El escenario recomendado,** «El Pueblito · máquinas reales», viene primero y ya elegido. Después están las versiones de estudio de El Pueblito («Estudio · …») y los escenarios de prueba de las entregas («Prueba · A…F»).
+   - **El escenario recomendado,** «El Pueblito · máquinas reales», viene primero y ya elegido. En el mismo grupo está «Campo de pivote (medio círculo) · máquinas reales». Después están las versiones de estudio de El Pueblito («Estudio · …») y los escenarios de prueba de las entregas («Prueba · A…F»).
    - **La sección «ESCENARIO» del panel** explica el que elegiste: qué es, cuánto tarda y si la semilla cambia el resultado. Si no lo cambia, el campo de la semilla aparece desactivado.
    - **Las estrategias** aparecen con su nombre en palabras («Aviso anticipado + desde la bodega (recomendada)»), con la sugerida ya puesta. Al pasar el cursor se ve qué hace y su nombre interno (`anticipada_plus`…). Las aprendidas (Q-learning y SARSA) solo aparecen donde hay tabla entrenada.
    - Los textos vienen del servidor (`harvest_sim/config/catalogo_escenarios.json`). Sin servidor se ven los nombres internos.
@@ -106,7 +109,7 @@ La tecla `V` abre el panel «Visualización»:
 1. En Unity Hub, activa una licencia de Editor y abre el proyecto con **Unity 6000.3.7f1**. La primera importación tarda: el clon no trae `Library/`.
 2. El manifest incluye `com.unity.nuget.newtonsoft-json` **3.2.2**, que Package Manager descarga solo. No copies DLL de Newtonsoft a `Assets`.
 3. La escena, los prefabs y los materiales ya están versionados. Si faltan, o para regenerarlos, usa el menú **Harvest Sim** (fuera de Play):
-   - **Crear o abrir escena MVP**;
+   - **Crear o abrir escena Presentación Final**;
    - **Actualizar escena realista**;
    - **Generar arte**.
 4. Si falta la fuente, usa **Window > TextMeshPro > Import TMP Essential Resources**. Si no aparece el menú Harvest Sim, revisa primero los errores de compilación en Console.
@@ -123,6 +126,7 @@ La tecla `V` abre el panel «Visualización»:
 | `mejoras/` | M1: D y G con `anticipada`, `qlearning` y `sarsa` | 2.2 / 2.3 |
 | `hileras/` | G con hileras y G con descarga en marcha | 2.4 |
 | `g_real/` | G realista (máquinas reales, ticks de 1.44 s, kg) con `base` y `anticipada_plus` | 2.5 |
+| `medio_circulo/` | Campo de pivote en medio círculo con la configuración final y `anticipada_plus` | 2.5 |
 
 Los traces se generan con `tools/exportar_traces_unity.py` de harvest_sim. Ese script los valida (checksums incluidos) antes de copiarlos. El cliente comprueba la estructura del checksum, pero no recalcula su SHA-256: un trace nuevo se pasa antes por `tools/validar_trace.py`.
 
@@ -134,11 +138,11 @@ Si en harvest_sim cambia G a propósito (se regenera `tests/test_regresion_g.py`
 |---|---|
 | `Assets/Scripts/Data` | `TraceData.cs` (modelos) y `TraceLoader.cs` (lectura y validación de los contratos 2.1–2.5) |
 | `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP), `FieldRequests.cs` (peticiones del panel «Campo nuevo») |
-| `Assets/Scripts/View` | Mundo y agentes: cuadrícula y relieve (`Grid`), terreno, formas del KML, árboles y rocas de los obstáculos (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámaras y minimapa (`Camera`), modo noche y filtros de accesibilidad (`Lighting`), roca escaneada con Gaussian splats (`Scanned`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
+| `Assets/Scripts/View` | Mundo y agentes: cuadrícula, relieve y orientación de la estación (`Grid`), terreno, formas del KML, estación de trabajo, árboles y rocas de los obstáculos (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámaras, minimapa y niebla según la distancia (`Camera`), modo noche y filtros de accesibilidad (`Lighting`), roca escaneada con Gaussian splats (`Scanned`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
 | `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda, selector de escenario y estrategia, panel «Campo nuevo» (`FieldPanel.cs`), ayuda (`HelpOverlay.cs`) y panel de filtros (`AccessibilityPanel.cs`) |
 | `Assets/Shaders` | Shaders propios: splats gaussianos, chorro de grano, maíz con viento, anillo holograma, cielo nocturno y filtro de accesibilidad |
 | `Assets/Editor` | Constructores de escena, HUD y arte; capturas en modo batch (`HarvestCapture`) |
-| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, G realista, HUD, campo nuevo) y PlayMode (escena, controles, leyenda, prefabs, panel «Campo nuevo» y su prueba de punta a punta con el servidor) |
+| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, G realista, medio círculo, HUD, campo nuevo) y PlayMode (escena, controles, leyenda, prefabs, panel «Campo nuevo» y su prueba de punta a punta con el servidor) |
 | `docs/cultivo/` | KML del cultivo real de El Pueblito. La forma la convierte harvest_sim (`tools/kml_a_mapa.py`); aquí solo se dibuja |
 
 - Las colecciones de `PlaybackState` pertenecen al reproductor: las vistas las tratan como solo lectura.
@@ -162,7 +166,7 @@ Otras capturas: `-captureCourse` (requisitos del curso), `-captureRocks` (rocas 
 - Los mensajes `Curl error 7 ... port 8000` de PlayMode son esperados: las pruebas cubren el caso sin servidor.
 - **Ruido al correr Unity:** aparecen modificados `Assets/Art/Materials/Placa_Agente.mat` (TextMeshPro) y, con PlayMode, el atlas dinámico de `Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset`. No se suben: revisa el diff y restáuralos con `git restore`.
 
-No hay CI en este repo. Cada PR a `dev` se verifica con estas pruebas.
+No hay CI en este repo. Cada PR se verifica con estas pruebas.
 
 ## Más
 

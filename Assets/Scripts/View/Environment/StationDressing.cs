@@ -20,20 +20,31 @@ namespace HarvestSim.Visualization
         /// Instancia la estación completa alrededor de <paramref name="warehouseCenter"/>.
         /// Las estructuras principales se colocan al norte del campo (z &gt; warehouseCenter.z + cellSize/2 + 2)
         /// evitando la zona de silos (x ∈ [-22, -2], z ∈ [half+4, half+24] relativo a la bodega)
-        /// y la pierna elevadora en (-2, 0, half+2.5).
+        /// y la pierna elevadora en (-2, 0, half+2.5). Todo eso es con el campo al sur; <paramref name="yaw"/>
+        /// (<see cref="FieldGrid.StationYaw"/>) gira la estación completa alrededor de la bodega para que no caiga sobre él.
         /// </summary>
         public static GameObject Build(
             Transform parent,
             Vector3 warehouseCenter,
             float cellSize,
             StationKit kit,
-            Func<float, float, float> groundHeight)
+            Func<float, float, float> groundHeight,
+            float yaw = 0f)
         {
             float safeCell = Mathf.Max(4f, cellSize);
             float half = safeCell * 0.5f;
             float minNorthZ = warehouseCenter.z + half + 2.2f;
 
-            Func<float, float, float> sampleGround = groundHeight ?? ((x, z) => warehouseCenter.y);
+            // Las piezas se colocan como si el campo quedara al sur y al final se gira la raíz; el suelo se muestrea
+            // donde cada punto queda ya girado.
+            Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+            Func<float, float, float> sampleGround = groundHeight == null
+                ? ((x, z) => warehouseCenter.y)
+                : (x, z) =>
+                {
+                    Vector3 turned = warehouseCenter + turn * new Vector3(x - warehouseCenter.x, 0f, z - warehouseCenter.z);
+                    return groundHeight(turned.x, turned.z);
+                };
 
             var root = new GameObject("Estacion_Trabajo");
             if (parent != null)
@@ -123,6 +134,13 @@ namespace HarvestSim.Visualization
 
             // 8. Iluminación nocturna en todas las ventanas con material Vidrio_Oscuro.
             AttachWindowNightLights(rootTransform, kit != null ? kit.vidrioNoche : null);
+
+            // 9. Giro alrededor de la bodega (en el espacio del padre): p -> bodega + giro·(p − bodega).
+            if (!Mathf.Approximately(yaw, 0f))
+            {
+                rootTransform.localRotation = turn;
+                rootTransform.localPosition = warehouseCenter - turn * warehouseCenter;
+            }
 
             return root;
         }

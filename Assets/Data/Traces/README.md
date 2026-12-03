@@ -102,3 +102,18 @@ python tools/exportar_traces_unity.py ../harvest-simu-visualization/Assets/Data/
   --escenarios escenario_g_real --estrategias base anticipada_plus --seed 0
 ```
 
+
+## `medio_circulo/`: campo de pivote en medio círculo, trace 2.5 (3 de diciembre de 2026)
+
+`escenario_medio_circulo` con `anticipada_plus`, seed 0: un campo de pivote en forma de medio círculo (dos lotes, `pivote_oeste` y `pivote_este`, partidos por un camino central; 14.5 ha de lotes, 966 celdas de campo) con la estación de trabajo al norte. Usa la configuración final de G real: máquinas reales, hileras con vueltas de cabecera, velocidad según el suelo y descarga en marcha.
+
+- El mapa sale de `harvest_sim/config/mapas/campo_medio_circulo.kml` con `tools/kml_a_mapa.py`. La bodega y las bases van en la estación de trabajo del KML (polígono dentro de la carpeta «Estacion de trabajo»).
+- Resultado: 3134 ticks (1 h 15 min), 62.6 t entregadas (100 %), 0 colisiones, 9 descargas en marcha.
+- Lo prueba `Assets/Tests/EditMode/MedioCirculoTests.cs`.
+
+Para regenerar:
+
+```bash
+python tools/exportar_traces_unity.py ../harvest-simu-visualization/Assets/Data/Traces/medio_circulo \
+  --escenarios escenario_medio_circulo --estrategias anticipada_plus --seed 0
+```
