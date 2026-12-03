@@ -26,7 +26,7 @@ namespace HarvestSim.Visualization
         public TMP_Text header;
         public TMP_Dropdown scenarioDropdown, strategyDropdown;
         public TMP_InputField seedInput;
-        [Tooltip("Límite de tiempo de la cosecha (h): con él, «Simular» elige la flota. Solo en mapas con flota_por_limite.")]
+        [Tooltip("Plazo para cosechar (días, semanas u horas): con él, «Simular» elige la flota. Solo en mapas con flota_por_plazo.")]
         public TMP_InputField fleetLimitInput;
         public TMP_Text fleetLimitText;
         public GameObject fleetLimitRow;
@@ -62,6 +62,8 @@ namespace HarvestSim.Visualization
 
         [Header("Panel lateral")]
         public RectTransform sidePanel;
+        [Tooltip("Pestañas del panel lateral: Escenario, Agentes, Campo, Eventos y Leyenda.")]
+        public SidePanelTabs sideTabs;
         public Button panelToggleButton, panelOpenButton;
         public RectTransform agentCards;
         public HudAgentCard cardTemplate;
@@ -232,10 +234,10 @@ namespace HarvestSim.Visualization
             }
         }
 
-        /// <summary>El límite escrito (vacío: sin límite) si el escenario elegido lo admite; null si no lo admite.</summary>
+        /// <summary>El plazo escrito (vacío: sin plazo) si el escenario elegido lo admite; null si no lo admite.</summary>
         public string FleetLimitText => SelectedScenario is { FleetByDeadline: true } && fleetLimitInput ? fleetLimitInput.text : null;
 
-        /// <summary>«Límite de tiempo» visible solo en los escenarios que lo admiten, con la ayuda según lo escrito.</summary>
+        /// <summary>«Plazo para cosechar» visible solo en los escenarios que lo admiten, con la ayuda según lo escrito.</summary>
         public void RefreshFleetLimit()
         {
             var info = SelectedScenario;
@@ -246,7 +248,7 @@ namespace HarvestSim.Visualization
 
         void OnFleetLimitChanged(string _) => RefreshFleetLimit();
 
-        /// <summary>Resultado de la flota elegida (o un error), bajo el límite.</summary>
+        /// <summary>Resultado de la flota elegida (o un error), bajo el plazo.</summary>
         public void ShowFleetResult(string text) { if (fleetLimitText) fleetLimitText.text = text ?? ""; }
 
         /// <summary>Al pasar el cursor por el selector de estrategia: qué hace y su nombre interno.</summary>

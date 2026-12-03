@@ -120,9 +120,9 @@ namespace HarvestSim.Editor
             Debug.Log("Panel «Campo nuevo» agregado a la escena.");
         }
 
-        /// <summary>Agrega «Límite de tiempo» (flota por límite en los mapas reales) a la sección ESCENARIO del HUD.
+        /// <summary>Agrega «Plazo para cosechar» (flota por plazo en los mapas reales) a la sección ESCENARIO del HUD.
         /// En batch: -executeMethod HarvestSim.Editor.HarvestSceneBuilder.AddFleetLimit</summary>
-        [MenuItem("Harvest Sim/Agregar límite de tiempo (flota)")]
+        [MenuItem("Harvest Sim/Agregar plazo para cosechar (flota)")]
         public static void AddFleetLimit()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -133,7 +133,38 @@ namespace HarvestSim.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("«Límite de tiempo» agregado al HUD.");
+            Debug.Log("«Plazo para cosechar» agregado al HUD.");
+        }
+
+        /// <summary>Divide el panel lateral en pestañas (Escenario, Agentes, Campo, Eventos, Leyenda).
+        /// En batch: -executeMethod HarvestSim.Editor.HarvestSceneBuilder.AddSidePanelTabs</summary>
+        [MenuItem("Harvest Sim/Panel lateral en pestañas")]
+        public static void AddSidePanelTabs()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena Presentación Final».");
+            HarvestHudBuilder.AddSidePanelTabs(hud);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Panel lateral dividido en pestañas.");
+        }
+
+        /// <summary>Plazo para cosechar y pestañas: los dos cambios del HUD de la rama de flota, en una sola corrida.
+        /// En batch: -executeMethod HarvestSim.Editor.HarvestSceneBuilder.UpgradeFleetAndTabs</summary>
+        public static void UpgradeFleetAndTabs()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD.");
+            HarvestHudBuilder.AddFleetLimit(hud);
+            HarvestHudBuilder.AddSidePanelTabs(hud);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("HUD actualizado: plazo para cosechar y panel lateral en pestañas.");
         }
 
         /// <summary>Sustituye el HUD de la escena por el HUD superpuesto y lo conecta al controlador.</summary>

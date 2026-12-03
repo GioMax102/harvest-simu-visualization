@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using HarvestSim.Visualization;
 using TMPro;
 using UnityEditor;
@@ -252,6 +253,8 @@ namespace HarvestSim.Editor
             hud.legendText = Label("Legend", content, SimulationHUD.LegendText, 12, TextMain);
             hud.legendText.textWrappingMode = TextWrappingModes.Normal;
 
+            Tabify(hud, content, scroll);
+
             // Botón para volver a abrir el panel plegado.
             var open = IconButton("AbrirPanel", root, Icon("chevronLeft"), 34, Glass, out _);
             var openRect = (RectTransform)open.transform;
@@ -380,6 +383,109 @@ namespace HarvestSim.Editor
             return fill;
         }
 
+        // ---------- Pestañas del panel lateral ----------
+
+        /// <summary>Pestañas en orden y, para cada sección del panel (por su encabezado), en cuál va.</summary>
+        static readonly string[] TabNames = { "Escenario", "Agentes", "Campo", "Eventos", "Leyenda" };
+        static readonly Dictionary<string, string> TabOfSection = new()
+        {
+            ["ESCENARIO"] = "Escenario", ["AGENTES"] = "Agentes", ["CAMPO"] = "Campo",
+            ["RESULTADOS DEL ARCHIVO"] = "Campo", ["EVENTOS RECIENTES"] = "Eventos", ["LEYENDA"] = "Leyenda",
+        };
+        // Encabezados que repiten el nombre de su pestaña: se ocultan. Los demás se quedan como subtítulos.
+        static readonly HashSet<string> HeadingsHiddenByTab = new() { "ESCENARIO", "AGENTES", "EVENTOS RECIENTES", "LEYENDA" };
+        const string CampoHeading = "AVANCE";
+
+        /// <summary>
+        /// Reparte las secciones del contenido del panel en páginas (una por pestaña) y pone la barra de pestañas
+        /// encima del desplazamiento. Mueve los objetos que ya existen: las referencias del HUD no cambian.
+        /// </summary>
+        static void Tabify(SimulationHUD hud, RectTransform content, ScrollRect scroll)
+        {
+            var groups = new Dictionary<string, List<Transform>>();
+            foreach (var name in TabNames) groups[name] = new List<Transform>();
+            string current = TabNames[0];
+            foreach (Transform child in content.Cast<Transform>().ToList())
+            {
+                if (child.name.StartsWith("Seccion_"))
+                {
+                    string title = child.name.Substring("Seccion_".Length);
+                    if (TabOfSection.TryGetValue(title, out var tab)) current = tab;
+                    if (HeadingsHiddenByTab.Contains(title)) child.gameObject.SetActive(false);
+                    if (title == "CAMPO" && child.TryGetComponent<TMP_Text>(out var heading)) { heading.text = CampoHeading; EditorUtility.SetDirty(heading); }
+                }
+                groups[current].Add(child);
+            }
+            var pages = new List<GameObject>();
+            foreach (var name in TabNames)
+            {
+                var page = Rect("Pagina_" + name, content);
+                var layout = VLayout(page.gameObject, new RectOffset(0, 0, 2, 0), 10);
+                layout.childForceExpandHeight = false;
+                foreach (var child in groups[name]) child.SetParent(page, false);
+                pages.Add(page.gameObject);
+            }
+
+            var column = scroll.transform.parent;
+            var bar = Panel("Pestanas", column, new Color(1, 1, 1, .06f));
+            bar.transform.SetSiblingIndex(scroll.transform.GetSiblingIndex());
+            Layout(bar.gameObject, preferredHeight: 34);
+            var row = HLayout(bar.gameObject, new RectOffset(3, 3, 3, 3), 3);
+            row.childForceExpandWidth = true; row.childControlWidth = true;
+            var tabs = new List<Button>();
+            foreach (var name in TabNames)
+            {
+                var button = TextButton("Pestana_" + name, row, name, new Color(1, 1, 1, 0), TextMuted, -1);
+                Layout(button.gameObject, preferredHeight: 28, flexibleWidth: 1);
+                var label = button.GetComponentInChildren<TMP_Text>();
+                label.fontSize = 12.5f; label.fontStyle = FontStyles.Normal;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                tabs.Add(button);
+            }
+            var component = bar.gameObject.AddComponent<SidePanelTabs>();
+            component.tabs = tabs.ToArray(); component.pages = pages.ToArray(); component.scroll = scroll;
+            component.activeColor = Accent; component.activeText = AccentText;
+            component.idleColor = new Color(1, 1, 1, 0); component.idleText = TextMuted;
+            component.initialTab = 0;
+            component.Select(0);
+            hud.sideTabs = component;
+            EditorUtility.SetDirty(component);
+        }
+
+        /// <summary>Deshace Tabify: las páginas vuelven a ser secciones seguidas, sin barra de pestañas.</summary>
+        static void Untabify(SimulationHUD hud, RectTransform content)
+        {
+            foreach (Transform page in content.Cast<Transform>().Where(c => c.name.StartsWith("Pagina_")).ToList())
+            {
+                page.gameObject.SetActive(true);
+                foreach (Transform child in page.Cast<Transform>().ToList()) child.SetParent(content, false);
+                UnityEngine.Object.DestroyImmediate(page.gameObject);
+            }
+            foreach (Transform child in content)
+                if (child.name.StartsWith("Seccion_"))
+                {
+                    child.gameObject.SetActive(true);
+                    if (child.name == "Seccion_CAMPO" && child.TryGetComponent<TMP_Text>(out var heading)) heading.text = "CAMPO";
+                }
+            if (hud.sideTabs) UnityEngine.Object.DestroyImmediate(hud.sideTabs.gameObject);
+            hud.sideTabs = null;
+        }
+
+        /// <summary>Pone las pestañas al panel lateral de un HUD que ya existe, sin reconstruir lo demás. Si ya las tenía,
+        /// las vuelve a armar.</summary>
+        public static void AddSidePanelTabs(SimulationHUD hud)
+        {
+            font = hud.header ? hud.header.font : font;
+            EnsureSprites();
+            var scroll = hud.sidePanel.GetComponentInChildren<ScrollRect>(true);
+            if (!scroll) throw new InvalidOperationException("El panel lateral no tiene contenido desplazable.");
+            var content = scroll.content;
+            Untabify(hud, content);
+            Tabify(hud, content, scroll);
+            if (hud.tooltip) hud.tooltip.SetAsLastSibling();
+            EditorUtility.SetDirty(hud);
+        }
+
         static TMP_Text Section(Component parent, string title)
         {
             var label = Label("Seccion_" + title, parent, title, 11.5f, TextMuted, FontStyles.Bold);
@@ -398,8 +504,8 @@ namespace HarvestSim.Editor
         }
 
         /// <summary>
-        /// «Límite de tiempo» bajo la descripción del escenario (solo en los mapas reales con flota_por_limite): con un
-        /// límite, «Simular» pide al servidor la flota más barata que termina a tiempo y la simula.
+        /// «Plazo para cosechar» bajo la descripción del escenario (solo en los mapas reales con flota_por_plazo): con un
+        /// plazo, «Simular» pide al servidor la flota de mayor ganancia que termina a tiempo y la simula.
         /// </summary>
         static void FleetLimitSection(SimulationHUD hud, Component content)
         {
@@ -409,21 +515,21 @@ namespace HarvestSim.Editor
             row.childAlignment = TextAnchor.MiddleLeft;
             row.childForceExpandWidth = false;
             Layout(row.gameObject, preferredHeight: 30);
-            var caption = Label("Etiqueta", row, "Límite de tiempo", 13, TextMain, FontStyles.Bold);
-            Layout(caption.gameObject, preferredWidth: 130);
+            var caption = Label("Etiqueta", row, "Plazo para cosechar", 13, TextMain, FontStyles.Bold);
+            Layout(caption.gameObject, preferredWidth: 150);
             var input = Input("LimiteHoras", row, "");
             input.contentType = TMP_InputField.ContentType.Standard;
-            input.characterLimit = 12;
-            if (input.placeholder is TMP_Text placeholder) placeholder.text = "horas (1.5, 1:30)";
+            input.characterLimit = 16;
+            if (input.placeholder is TMP_Text placeholder) placeholder.text = "2 semanas, 14 días";
             Layout(input.gameObject, preferredWidth: 150, preferredHeight: 28);
             hud.fleetLimitText = Label("Flota", group, "", 12, TextMain);
             hud.fleetLimitText.textWrappingMode = TextWrappingModes.Normal;
             hud.fleetLimitInput = input;
             hud.fleetLimitRow = group.gameObject;
-            Tooltip(input.gameObject, "Con un límite, «Simular» elige la flota más barata que cosecha todo a tiempo");
+            Tooltip(input.gameObject, "Antes de que se eche a perder: con un plazo, «Simular» elige la flota que cosecha todo a tiempo");
         }
 
-        /// <summary>Agrega «Límite de tiempo» a un HUD que ya existe, bajo la descripción del escenario. Si ya estaba,
+        /// <summary>Agrega «Plazo para cosechar» a un HUD que ya existe, bajo la descripción del escenario. Si ya estaba,
         /// lo reemplaza.</summary>
         public static void AddFleetLimit(SimulationHUD hud)
         {

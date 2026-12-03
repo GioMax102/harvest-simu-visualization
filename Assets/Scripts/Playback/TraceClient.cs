@@ -185,33 +185,33 @@ namespace HarvestSim.Visualization
             string limit = controller.hud.FleetLimitText;
             if (limit != null)
             {
-                if (!FleetDeadline.TryParseHours(limit, out double? hours, out string error))
+                if (!FleetDeadline.TryParse(limit, out HarvestDeadline? deadline, out string error))
                 {
                     controller.hud.ShowFleetResult($"<color={HudFormat.Bad}>{error}</color>");
                     controller.hud.ShowStatus(error);
                     return;
                 }
-                if (hours is double h) { StartCoroutine(GetTraceWithinLimit(scenario, strategy, seed, h)); return; }
+                if (deadline is HarvestDeadline d) { StartCoroutine(GetTraceWithinLimit(scenario, strategy, seed, d)); return; }
             }
             StartCoroutine(GetTrace(scenario, strategy, seed));
         }
 
-        [Tooltip("Segundos de espera para elegir la flota por límite: simula hasta 3 flotas (El Pueblito tarda ~40 s cada una).")]
+        [Tooltip("Segundos de espera para elegir la flota por plazo: simula hasta 3 flotas (El Pueblito tarda ~40 s cada una).")]
         public int fleetLimitTimeout = 600;
 
-        /// <summary>Límite de tiempo: el servidor elige y verifica la flota (POST /api/flota_por_limite) y luego se
+        /// <summary>Plazo para cosechar: el servidor elige y verifica la flota (POST /api/flota_por_plazo) y luego se
         /// pide el trace de esa flota (POST /api/simulaciones con sus «cambios», ya en la caché del servidor).</summary>
-        IEnumerator GetTraceWithinLimit(string scenario, string strategy, int seed, double hours)
+        IEnumerator GetTraceWithinLimit(string scenario, string strategy, int seed, HarvestDeadline deadline)
         {
             SetBusy(true);
             string title = controller.hud.Catalog.Find(scenario)?.Title ?? scenario;
             string root = (baseUrl ?? "").TrimEnd('/');
-            string limit = FleetDeadline.Duration(hours);
+            string limit = deadline.Days is double days ? FleetDeadline.DaysText(days) : FleetDeadline.Duration(deadline.Hours.Value);
             controller.hud.SetServerState(ServerState.Simulating, $"Eligiendo la flota para {limit}…");
-            controller.hud.ShowFleetResult($"Eligiendo la flota más barata que cosecha {title} en {limit}: estima las 16 flotas y simula la elegida para verificarla…");
+            controller.hud.ShowFleetResult($"Eligiendo la flota de mayor ganancia que cosecha {title} en {limit}: estima las flotas y simula la elegida para verificarla…");
             string body = null, requestError = null;
-            yield return Request(root + "/api/flota_por_limite", Mathf.Max(60, fleetLimitTimeout),
-                (response, error) => { body = response; requestError = error; }, FleetDeadline.RequestBody(scenario, strategy, seed, hours));
+            yield return Request(root + "/api/flota_por_plazo", Mathf.Max(60, fleetLimitTimeout),
+                (response, error) => { body = response; requestError = error; }, FleetDeadline.RequestBody(scenario, strategy, seed, deadline));
             FleetChoice choice = null;
             if (requestError == null)
             {
@@ -229,7 +229,7 @@ namespace HarvestSim.Visualization
             {
                 string error = requestError ?? controller.hud.errorText.text;
                 controller.hud.ShowFleetResult($"<color={HudFormat.Bad}>No se pudo elegir la flota: {error}</color>");
-                LoadLocalAfterError("No se pudo simular " + scenario + " con límite de tiempo: " + error);
+                LoadLocalAfterError("No se pudo simular " + scenario + " con plazo: " + error);
             }
             else controller.hud.ShowFleetResult(FleetDeadline.ResultText(choice));
             controller.hud.SetServerState(requestError == null ? ServerState.Online : ServerState.Offline);
