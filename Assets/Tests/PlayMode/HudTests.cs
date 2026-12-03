@@ -56,6 +56,37 @@ namespace HarvestSim.Tests
             Assert.That(hud.sidePanel.gameObject.activeSelf, Is.True);
         }
 
+        /// <summary>El panel lateral va en pestañas: una página visible a la vez, cada una con su información.</summary>
+        [UnityTest]
+        public IEnumerator SidePanelShowsOneTabAtATime()
+        {
+            yield return LoadScene();
+            var hud = Object.FindFirstObjectByType<PlaybackController>().hud;
+            var tabs = hud.sideTabs;
+            Assert.That(tabs, Is.Not.Null, "la escena tiene las pestañas del panel lateral");
+            Assert.That(tabs.tabs.Length, Is.EqualTo(5));
+            Assert.That(tabs.SelectedName, Is.EqualTo("Escenario"));
+            Assert.That(hud.scenarioInfoText.gameObject.activeInHierarchy, Is.True);
+            Assert.That(hud.fleetLimitRow.transform.IsChildOf(tabs.pages[0].transform), Is.True, "el plazo va en «Escenario»");
+            Assert.That(hud.agentCards.gameObject.activeInHierarchy, Is.False);
+
+            var expected = new (string tab, Component shown)[]
+            {
+                ("Agentes", hud.agentCards), ("Campo", hud.worldText), ("Campo", hud.metricsText),
+                ("Eventos", hud.eventsText), ("Leyenda", hud.legendText), ("Escenario", hud.scenarioInfoText),
+            };
+            foreach (var (tab, shown) in expected)
+            {
+                int index = System.Array.FindIndex(tabs.pages, p => p.name == "Pagina_" + tab);
+                tabs.tabs[index].onClick.Invoke();
+                yield return null;
+                Assert.That(tabs.SelectedName, Is.EqualTo(tab));
+                Assert.That(shown.gameObject.activeInHierarchy, Is.True, $"{shown.name} en «{tab}»");
+                Assert.That(System.Linq.Enumerable.Count(tabs.pages, p => p.activeSelf), Is.EqualTo(1), "una página a la vez");
+            }
+            Assert.That(tabs.Select("NoExiste"), Is.False);
+        }
+
         [UnityTest]
         public IEnumerator InvalidTraceDisablesPlaybackControls()
         {

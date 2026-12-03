@@ -12,6 +12,12 @@ namespace HarvestSim.Visualization
         public string Id, Title, Description, Group, GroupLabel, SuggestedStrategy;
         public int GroupOrder = 999, Order = 999;
         public bool Recommended, Seeded = true;
+        /// <summary>Admite «plazo para cosechar»: el servidor elige la flota (POST /api/flota_por_plazo).</summary>
+        public bool FleetByDeadline;
+        /// <summary>Horas de trabajo de un día de plazo (la jornada del escenario, 8 h); null sin tiempo real.</summary>
+        public double? HoursPerDay;
+        /// <summary>La flota del escenario (parametros.num_cosechadoras y num_carros), la que se usa sin límite.</summary>
+        public int? BaseHarvesters, BaseCarts;
         public double? DurationSeconds;
         public List<string> Strategies = new();
 
@@ -84,6 +90,10 @@ namespace HarvestSim.Visualization
                     Seeded = (bool?)item?["con_azar"] ?? true,  // sin dato, la semilla se deja activa (como antes)
                     DurationSeconds = (double?)item?["duracion_aprox_s"],
                     SuggestedStrategy = (string)item?["estrategia_sugerida"],
+                    FleetByDeadline = (bool?)item?["flota_por_plazo"] ?? false,
+                    HoursPerDay = (double?)item?["horas_por_dia"],
+                    BaseHarvesters = (int?)item?["parametros"]?["num_cosechadoras"],
+                    BaseCarts = (int?)item?["parametros"]?["num_carros"],
                     Strategies = (item != null ? Texts(item["estrategias"]) : null) ?? general ?? new List<string>(),
                 };
                 catalog.Scenarios.Add(info);

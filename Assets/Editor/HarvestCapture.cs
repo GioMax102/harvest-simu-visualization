@@ -350,6 +350,34 @@ namespace HarvestSim.Editor
                 panel.SetOpen(false);
                 Canvas.ForceUpdateCanvases();
             }
+            if (hud.sideTabs)
+            {
+                // Una toma por pestaña del panel lateral.
+                foreach (var page in hud.sideTabs.pages)
+                {
+                    string tab = page.name.Replace("Pagina_", "");
+                    hud.sideTabs.Select(tab);
+                    Canvas.ForceUpdateCanvases();
+                    files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_hud_pestana_{tab}.png")));
+                }
+                hud.sideTabs.Select(0);
+            }
+            int limited = hud.Catalog.Scenarios.FindIndex(s => s.FleetByDeadline && s.Id == "escenario_medio_circulo");  // plazo para cosechar
+            if (hud.fleetLimitRow && limited >= 0)
+            {
+                // Plazo de 2 semanas en el medio círculo con el resultado real (harvest_sim docs/decisiones.md,
+                // 2026-12-03): todas las flotas terminan el primer día y gana 2+1, verificada en 1.33 h.
+                hud.scenarioDropdown.SetValueWithoutNotify(limited);
+                hud.ApplyScenarioSelection(suggestStrategy: true);
+                hud.fleetLimitInput.SetTextWithoutNotify("2 semanas");
+                hud.ShowFleetResult(FleetDeadline.ResultText(FleetDeadline.Parse(Newtonsoft.Json.Linq.JToken.Parse(
+                    @"{""plazo_h"": 112, ""horas_por_dia"": 8, ""plazo_dias"": 14, ""cosechadoras"": 2, ""carros"": 1,
+                       ""alcanza"": true, ""sobra_plazo"": true, ""dias"": 1, ""horas_estimadas"": 1.279,
+                       ""horas_simuladas"": 1.328, ""ganancia_cosecha"": 261857.0,
+                       ""probadas"": [{""cosechadoras"": 2, ""carros"": 1, ""horas"": 1.328, ""completa"": true}]}"))));
+                Canvas.ForceUpdateCanvases();
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_hud_plazo.png")));
+            }
             var harvester = world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora");
             if (harvester)
             {

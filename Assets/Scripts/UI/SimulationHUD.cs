@@ -26,6 +26,10 @@ namespace HarvestSim.Visualization
         public TMP_Text header;
         public TMP_Dropdown scenarioDropdown, strategyDropdown;
         public TMP_InputField seedInput;
+        [Tooltip("Plazo para cosechar (días, semanas u horas): con él, «Simular» elige la flota. Solo en mapas con flota_por_plazo.")]
+        public TMP_InputField fleetLimitInput;
+        public TMP_Text fleetLimitText;
+        public GameObject fleetLimitRow;
         public Button simulateButton, refreshScenariosButton;
         public Image serverDot;
         public TMP_Text serverText;
@@ -58,6 +62,8 @@ namespace HarvestSim.Visualization
 
         [Header("Panel lateral")]
         public RectTransform sidePanel;
+        [Tooltip("Pestañas del panel lateral: Escenario, Agentes, Campo, Eventos y Leyenda.")]
+        public SidePanelTabs sideTabs;
         public Button panelToggleButton, panelOpenButton;
         public RectTransform agentCards;
         public HudAgentCard cardTemplate;
@@ -138,6 +144,12 @@ namespace HarvestSim.Visualization
         {
             Listen(simulateButton, client.Simulate);
             Listen(refreshScenariosButton, client.RefreshScenarios);
+            if (fleetLimitInput)
+            {
+                fleetLimitInput.onValueChanged.RemoveListener(OnFleetLimitChanged);
+                fleetLimitInput.onValueChanged.AddListener(OnFleetLimitChanged);
+            }
+            RefreshFleetLimit();
             if (!fieldPanel) return;
             Listen(fieldButton, fieldPanel.Toggle);
             Listen(fieldPanel.simulateButton, client.SimulateField);
@@ -213,6 +225,7 @@ namespace HarvestSim.Visualization
             if (scenarioInfoText)
                 scenarioInfoText.text = info == null || string.IsNullOrEmpty(info.Description) ? (info?.Title ?? "")
                     : $"<b>{info.Title}</b>\n{info.Description}\n<color={HudFormat.Muted}>{ScenarioCatalog.Summary(info)}</color>";
+            RefreshFleetLimit();
             if (seedInput)
             {
                 bool seeded = info == null || info.Seeded;
@@ -220,6 +233,23 @@ namespace HarvestSim.Visualization
                 if (!seeded) seedInput.SetTextWithoutNotify("0");  // sin azar la semilla no cambia nada: se manda 0
             }
         }
+
+        /// <summary>El plazo escrito (vacío: sin plazo) si el escenario elegido lo admite; null si no lo admite.</summary>
+        public string FleetLimitText => SelectedScenario is { FleetByDeadline: true } && fleetLimitInput ? fleetLimitInput.text : null;
+
+        /// <summary>«Plazo para cosechar» visible solo en los escenarios que lo admiten, con la ayuda según lo escrito.</summary>
+        public void RefreshFleetLimit()
+        {
+            var info = SelectedScenario;
+            bool show = info is { FleetByDeadline: true };
+            if (fleetLimitRow && fleetLimitRow.activeSelf != show) fleetLimitRow.SetActive(show);
+            if (fleetLimitText && show) fleetLimitText.text = $"<color={HudFormat.Muted}>{FleetDeadline.Hint(info, fleetLimitInput ? fleetLimitInput.text : "")}</color>";
+        }
+
+        void OnFleetLimitChanged(string _) => RefreshFleetLimit();
+
+        /// <summary>Resultado de la flota elegida (o un error), bajo el plazo.</summary>
+        public void ShowFleetResult(string text) { if (fleetLimitText) fleetLimitText.text = text ?? ""; }
 
         /// <summary>Al pasar el cursor por el selector de estrategia: qué hace y su nombre interno.</summary>
         public void RefreshStrategyTooltip()
