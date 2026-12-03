@@ -16,7 +16,7 @@ namespace HarvestSim.Editor
         public const string ScenePath = "Assets/Scenes/HarvestPlayback.unity";
         static TMP_FontAsset font;
 
-        [MenuItem("Harvest Sim/Crear o abrir escena MVP")]
+        [MenuItem("Harvest Sim/Crear o abrir escena Presentación Final")]
         public static void CreateScene()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -93,7 +93,7 @@ namespace HarvestSim.Editor
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene = EditorSceneManager.OpenScene(ScenePath);
             var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
-            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena MVP».");
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena Presentación Final».");
             HarvestHudBuilder.UpgradeScenarioSelector(hud);
             var controller = Object.FindFirstObjectByType<PlaybackController>(FindObjectsInactive.Include);
             var initial = AssetDatabase.LoadAssetAtPath<TextAsset>(InitialTracePath);
@@ -112,7 +112,7 @@ namespace HarvestSim.Editor
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene = EditorSceneManager.OpenScene(ScenePath);
             var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
-            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena MVP».");
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena Presentación Final».");
             HarvestHudBuilder.AddFieldPanel(hud);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);

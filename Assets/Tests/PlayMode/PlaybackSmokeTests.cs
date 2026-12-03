@@ -53,7 +53,7 @@ namespace HarvestSim.Tests
         public IEnumerator SceneReloadControlsAndClock()
         {
             const string scene = "Assets/Scenes/HarvestPlayback.unity";
-            Assert.That(System.IO.File.Exists(scene), Is.True, "Ejecuta Harvest Sim > Crear o abrir escena MVP antes de PlayMode Tests.");
+            Assert.That(System.IO.File.Exists(scene), Is.True, "Ejecuta Harvest Sim > Crear o abrir escena Presentación Final antes de PlayMode Tests.");
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(scene, new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var controller = Object.FindFirstObjectByType<PlaybackController>();
