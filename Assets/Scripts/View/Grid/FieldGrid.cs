@@ -143,6 +143,36 @@ namespace HarvestSim.Visualization
             foreach (var item in list) yield return Cell(item);
         }
 
+        /// <summary>
+        /// Giro (grados en Y: 0, 90, 180 o 270) de la estación de trabajo para que quede del lado de la bodega contrario
+        /// al campo. El acomodo de la estación (silos, nave, oficina...) está pensado con el campo al sur (0°, como en
+        /// El Pueblito y en A–F); si el campo queda al oeste de la bodega, la estación gira 90° y no cae sobre el campo.
+        /// </summary>
+        public float StationYaw
+        {
+            get
+            {
+                if (stationYaw.HasValue) return stationYaw.Value;
+                double sx = 0, sy = 0; int n = 0;
+                for (int x = 0; x < Width; x++)
+                    for (int y = 0; y < Height; y++)
+                        if (kinds[x, y] == CellKind.Field) { sx += x; sy += y; n++; }
+                float yaw = 0;
+                if (n > 0)
+                {
+                    float dx = (float)(Warehouse.x - sx / n), dz = (float)(sy / n - Warehouse.y); // en el mundo, z = −y
+                    yaw = Mathf.Abs(dz) >= Mathf.Abs(dx) ? (dz >= 0 ? 0 : 180) : (dx > 0 ? 90 : 270);
+                }
+                stationYaw = yaw;
+                return yaw;
+            }
+        }
+        float? stationYaw;
+
+        /// <summary>Punto de la estación: <paramref name="local"/> es el desplazamiento desde la bodega con el campo al sur
+        /// (0°); se gira con <see cref="StationYaw"/>.</summary>
+        public Vector3 StationOffset(Vector3 local) => Quaternion.Euler(0, StationYaw, 0) * local;
+
         public bool InBounds(int x, int y) => x >= 0 && x < Width && y >= 0 && y < Height;
         public CellKind KindAt(int x, int y) => InBounds(x, y) ? kinds[x, y] : CellKind.OutsideField;
         public bool IsField(int x, int y) => KindAt(x, y) == CellKind.Field;

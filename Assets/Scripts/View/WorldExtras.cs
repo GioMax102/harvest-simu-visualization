@@ -39,7 +39,7 @@ namespace HarvestSim.Visualization
                         layers.Add(BackgroundHills.MakeLayer(art.terrainDiffuse[i],
                             art.terrainNormal != null && i < art.terrainNormal.Length ? art.terrainNormal[i] : null, i == 2 ? 9f : 14f));
                 var area = grid.WorldBounds;
-                area.Encapsulate(view.StationPosition + new Vector3(60, 0, cell * 4));
+                area.Encapsulate(view.StationPosition + grid.StationOffset(new Vector3(60, 0, cell * 4)));
                 // La parte plana del terreno queda un poco debajo de la planicie de pasto (que la tapa); los cerros
                 // salen de ella alrededor del campo. Lo más bajo del relieve del campo se muestrea en la cuadrícula.
                 float lowest = float.MaxValue;
@@ -55,14 +55,14 @@ namespace HarvestSim.Visualization
 
             // Estación de trabajo (ProBuilder + prefabs + primitivas) junto a la bodega.
             var station = StationDressing.Build(view.structuresRoot, view.StationPosition, cell, art.stationKit,
-                (x, z) => grid.GroundHeight(x, z));
+                (x, z) => grid.GroundHeight(x, z), grid.StationYaw);
             if (station) objects.Add(station);
 
             // Roca escaneada: la principal junto a la bodega y unas copias lejanas en las orillas.
             if (art.rockSplat)
             {
                 var b = grid.WorldBounds;
-                var featured = view.StationPosition + new Vector3(-cell * 2.4f, 0, cell * 1.2f);
+                var featured = view.StationPosition + grid.StationOffset(new Vector3(-cell * 2.4f, 0, cell * 1.2f));
                 featured.y = grid.GroundHeight(featured);
                 objects.Add(SplatRenderer.Create(view.structuresRoot, art.rockSplat, featured, 35f, 2.2f, 1, art.splatMaterial).gameObject);
                 var random = new System.Random(7);

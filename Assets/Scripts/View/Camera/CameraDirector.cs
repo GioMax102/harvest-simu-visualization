@@ -406,7 +406,7 @@ namespace HarvestSim.Visualization
             var station = world.StationPosition;
             float angle = Mathf.Lerp(-70, 70, Hermite(u)) * Mathf.Deg2Rad;
             float r = Cell * 5.5f;
-            position = station + new Vector3(Mathf.Sin(angle) * r, Cell * 1.6f, Mathf.Cos(angle) * r + Cell * 3);
+            position = station + world.Grid.StationOffset(new Vector3(Mathf.Sin(angle) * r, Cell * 1.6f, Mathf.Cos(angle) * r + Cell * 3));
             rotation = Quaternion.LookRotation(station + Vector3.up * Cell * .8f - position, Vector3.up);
         }
 

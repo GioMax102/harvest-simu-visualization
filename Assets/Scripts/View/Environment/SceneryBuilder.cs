@@ -188,16 +188,18 @@ namespace HarvestSim.Visualization
 
         float Range(float min, float max) => min + (float)random.NextDouble() * (max - min);
 
-        /// <summary>Silos de lámina corrugada al noroeste de la bodega, pierna elevadora y tolva de recepción en la celda.</summary>
-        void SiloComplex(Vector3 warehouse)
+        /// <summary>Silos de lámina corrugada al noroeste de la bodega, pierna elevadora y tolva de recepción en la celda.
+        /// «Noroeste» es con el campo al sur; todo se gira con <see cref="FieldGrid.StationYaw"/> para no caer sobre el campo.</summary>
+        void SiloComplex(Vector3 bodega)
         {
             float half = grid.CellSize / 2;
+            Vector3 At(Vector3 offset) => bodega + grid.StationOffset(offset); // desde la bodega, girado
             // Tolva de recepción (rejilla) sobre la celda de la bodega.
-            steel.AddBox(warehouse + new Vector3(0, .12f, 0), new Vector3(3.2f, .24f, 3.2f));
+            steel.AddBox(At(new Vector3(0, .12f, 0)), new Vector3(3.2f, .24f, 3.2f));
             var siloCenters = new[]
             {
-                warehouse + new Vector3(-7, 0, half + 9), warehouse + new Vector3(-17, 0, half + 9),
-                warehouse + new Vector3(-7, 0, half + 19), warehouse + new Vector3(-17, 0, half + 19)
+                At(new Vector3(-7, 0, half + 9)), At(new Vector3(-17, 0, half + 9)),
+                At(new Vector3(-7, 0, half + 19)), At(new Vector3(-17, 0, half + 19))
             };
             float circumference = 2 * Mathf.PI * SiloRadius;
             foreach (var c in siloCenters)
@@ -208,14 +210,14 @@ namespace HarvestSim.Visualization
                 steel.AddCylinder(c + Vector3.up * (SiloHeight + 3.4f), .5f, .5f, 12);
             }
             // Pierna elevadora: torre delgada con cabeza, y ductos inclinados hacia cada silo.
-            var leg = warehouse + new Vector3(-2, 0, half + 2.5f);
+            var leg = At(new Vector3(-2, 0, half + 2.5f));
             float legHeight = SiloHeight + 9;
             painted.AddBox(leg + Vector3.up * legHeight / 2, new Vector3(1.2f, legHeight, 1.6f));
             painted.AddBox(leg + Vector3.up * (legHeight + .6f), new Vector3(2f, 1.2f, 2.4f));
             foreach (var c in siloCenters)
                 Pipe(steel, leg + Vector3.up * (legHeight - .3f), c + Vector3.up * (SiloHeight + 3.6f), .18f);
             // Ducto de la tolva de recepción al pie de la pierna.
-            Pipe(steel, warehouse + new Vector3(0, .3f, 1.4f), leg + Vector3.up * .8f, .25f);
+            Pipe(steel, At(new Vector3(0, .3f, 1.4f)), leg + Vector3.up * .8f, .25f);
         }
 
         void Pipe(MeshBuilder builder, Vector3 from, Vector3 to, float radius)
