@@ -10,6 +10,7 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 >   - las decisiones del despacho aprendido M1;
 >   - G realista (2.5): máquinas reales, reloj en h:mm:ss, cargas en toneladas y movimiento continuo aunque cada máquina tarde k ticks por celda.
 > - **Panel «Campo nuevo»** (recomendación de flota de harvest_sim): simula un campo rectangular, pide cuántas cosechadoras y carros rentar (con plazo), muestra el avance y abre el dashboard de costos en el navegador.
+> - **Límite de tiempo en los mapas reales** (El Pueblito y medio círculo): antes de simular se escribe cuánto tiempo hay para cosechar; el servidor elige la flota más barata que termina a tiempo, la verifica simulando y se reproduce esa flota.
 > - **Selector de escenarios claro:** títulos en palabras, el recomendado primero, una sección «ESCENARIO» que explica cada uno y estrategias con nombres simples.
 > - **Requisitos del curso de Gráficas** (#20, detalle en [`docs/REQUISITOS_GRAFICAS.md`](docs/REQUISITOS_GRAFICAS.md)):
 >   - 7 cámaras y minimapa;
@@ -24,7 +25,7 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 > - **Campo de pivote en medio círculo** (`medio_circulo/`, trace 2.5): un segundo campo real, con la configuración final de harvest_sim (máquinas reales, hileras, velocidad por suelo y descarga en marcha).
 > - **La estación de trabajo gira según el campo:** silos, nave, oficina y báscula quedan del lado de la bodega contrario al campo (`FieldGrid.StationYaw`). En El Pueblito y en A–F no cambia nada.
 > - **Niebla que no tapa el campo:** la cámara la ajusta a su distancia; empieza más allá de la orilla del campo y solo esfuma el horizonte (`CameraRig`, «Adaptive Fog»).
-> - **Pruebas en modo batch:** EditMode 145/145 y PlayMode 18/18 (3 de diciembre). De las de PlayMode, 2 son de punta a punta y solo prueban algo con el servidor encendido.
+> - **Pruebas en modo batch:** EditMode 167/167 y PlayMode 18/18 (3 de diciembre). De las de PlayMode, 2 son de punta a punta y solo prueban algo con el servidor encendido.
 >
 > Para una demostración completa (simulación, servidor, Unity y bot), sigue la sección «Cómo probarlo» del [README de harvest_sim](https://github.com/JoelMEsc/harvest_sim#cómo-probarlo-demostración-paso-a-paso) y su `docs/manual_usuario.md`.
 >
@@ -36,7 +37,7 @@ Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com
 
 1. En `harvest_sim`, con su entorno activo: `bash scripts/servidor.sh`.
    - Responde en `http://127.0.0.1:8000/api/salud`.
-   - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`; para el panel «Campo nuevo», `/api/campos/limites`, `POST /api/simulaciones`, `POST /api/recomendaciones`, `/api/recomendaciones/{id}` y `/dashboard/…`.
+   - Rutas: `/api/escenarios` y `/api/escenarios/{nombre}/trace?seed=&estrategia=`; para el panel «Campo nuevo», `/api/campos/limites`, `POST /api/simulaciones`, `POST /api/recomendaciones`, `/api/recomendaciones/{id}` y `/dashboard/…`; para el límite de tiempo, `POST /api/flota_por_limite`.
 2. Abre este proyecto con Unity 6000.3.7f1 y la escena `Assets/Scenes/HarvestPlayback.unity`. Pulsa **Play**.
 3. Elige el escenario y la estrategia en la barra superior y pulsa **Simular**:
    - **El escenario recomendado,** «El Pueblito · máquinas reales», viene primero y ya elegido. En el mismo grupo está «Campo de pivote (medio círculo) · máquinas reales». Después están las versiones de estudio de El Pueblito («Estudio · …») y los escenarios de prueba de las entregas («Prueba · A…F»).
@@ -56,7 +57,21 @@ Con el servidor encendido, el botón **Campo nuevo** de la barra superior abre u
 - **Reproducir recomendada:** simula la flota recomendada.
 - **Dashboard:** abre en el navegador los costos, la ganancia y la comparación de flotas.
 
-El panel valida las medidas antes de pedir nada. Las cuentas y la recomendación las hace harvest_sim (`docs/resultados_finanzas.md`). Si la escena no tiene el panel: **Harvest Sim > Agregar panel Campo nuevo**. Si no tiene el selector con la sección «ESCENARIO»: **Harvest Sim > Actualizar selector de escenarios**.
+### Límite de tiempo (flota por límite) en los mapas reales
+
+Con «El Pueblito · máquinas reales» o «Campo de pivote (medio círculo) · máquinas reales» elegido, la sección «ESCENARIO» del panel lateral muestra **Límite de tiempo**:
+- **Qué se escribe:** horas, como `1.5`, `1,5`, `1:30`, `90 min` o `2 h`, hasta 8 h. Vacío: la flota del escenario (2+2), como siempre.
+- **Simular con límite:**
+  - `POST /api/flota_por_limite` estima cuánto tarda cada flota (hasta 4 cosechadoras y 3 carros);
+  - elige la más barata en renta que termina a tiempo;
+  - la verifica simulando y, si la estimación se equivocó, prueba otra (hasta 3 corridas).
+  - Luego se pide el trace de esa flota a `POST /api/simulaciones` (ya está en la caché del servidor) y se reproduce.
+- **Resultado:** bajo el límite dice la flota, en cuánto terminó y su renta. Si ninguna alcanza, lo avisa y reproduce la más rápida que probó.
+- **Cuánto tarda:** el medio círculo, 10–30 s; El Pueblito, de 40 s a 2 min por corrida.
+
+La lógica (leer el límite, armar las peticiones y los textos) está en `FleetDeadline.cs` y se prueba en EditMode. Si la escena no tiene el campo: **Harvest Sim > Agregar límite de tiempo (flota)**. Detalle y calibración: harvest_sim `docs/decisiones.md` (2026-12-03).
+
+El panel «Campo nuevo» valida las medidas antes de pedir nada. Las cuentas y la recomendación las hace harvest_sim (`docs/resultados_finanzas.md`). Si la escena no tiene el panel: **Harvest Sim > Agregar panel Campo nuevo**. Si no tiene el selector con la sección «ESCENARIO»: **Harvest Sim > Actualizar selector de escenarios**.
 
 ### Con un trace local (sin servidor)
 
@@ -137,12 +152,12 @@ Si en harvest_sim cambia G a propósito (se regenera `tests/test_regresion_g.py`
 | Carpeta | Qué hace |
 |---|---|
 | `Assets/Scripts/Data` | `TraceData.cs` (modelos) y `TraceLoader.cs` (lectura y validación de los contratos 2.1–2.5) |
-| `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP), `FieldRequests.cs` (peticiones del panel «Campo nuevo») |
+| `Assets/Scripts/Playback` | `TracePlayback.cs` (estado por tick, aplica cambios parciales y retrocede), `PlaybackController.cs` (reloj y comandos), `TraceClient.cs` (servidor HTTP), `FieldRequests.cs` (peticiones del panel «Campo nuevo»), `FleetDeadline.cs` (límite de tiempo en los mapas reales) |
 | `Assets/Scripts/View` | Mundo y agentes: cuadrícula, relieve y orientación de la estación (`Grid`), terreno, formas del KML, estación de trabajo, árboles y rocas de los obstáculos (`Environment`), maíz instanciado (`Crops`), vehículos y rutas por camino (`Agents`), cámaras, minimapa y niebla según la distancia (`Camera`), modo noche y filtros de accesibilidad (`Lighting`), roca escaneada con Gaussian splats (`Scanned`), líneas de la subasta (`Overlay`) y señales del tick (`Events`) |
 | `Assets/Scripts/UI` | HUD: tarjetas de agentes, métricas, leyenda, selector de escenario y estrategia, panel «Campo nuevo» (`FieldPanel.cs`), ayuda (`HelpOverlay.cs`) y panel de filtros (`AccessibilityPanel.cs`) |
 | `Assets/Shaders` | Shaders propios: splats gaussianos, chorro de grano, maíz con viento, anillo holograma, cielo nocturno y filtro de accesibilidad |
 | `Assets/Editor` | Constructores de escena, HUD y arte; capturas en modo batch (`HarvestCapture`) |
-| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, G realista, medio círculo, HUD, campo nuevo) y PlayMode (escena, controles, leyenda, prefabs, panel «Campo nuevo» y su prueba de punta a punta con el servidor) |
+| `Assets/Tests` | EditMode (contrato, reconstrucción contra Python, terreno, hileras, M1, descarga en marcha, G realista, medio círculo, HUD, campo nuevo, límite de tiempo) y PlayMode (escena, controles, leyenda, prefabs, panel «Campo nuevo» y su prueba de punta a punta con el servidor) |
 | `docs/cultivo/` | KML del cultivo real de El Pueblito. La forma la convierte harvest_sim (`tools/kml_a_mapa.py`); aquí solo se dibuja |
 
 - Las colecciones de `PlaybackState` pertenecen al reproductor: las vistas las tratan como solo lectura.

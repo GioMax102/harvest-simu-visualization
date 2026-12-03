@@ -394,6 +394,47 @@ namespace HarvestSim.Editor
             Section(content, "ESCENARIO");
             hud.scenarioInfoText = Label("Escenario", content, "", 13, TextMain);
             hud.scenarioInfoText.textWrappingMode = TextWrappingModes.Normal;
+            FleetLimitSection(hud, content);
+        }
+
+        /// <summary>
+        /// «Límite de tiempo» bajo la descripción del escenario (solo en los mapas reales con flota_por_limite): con un
+        /// límite, «Simular» pide al servidor la flota más barata que termina a tiempo y la simula.
+        /// </summary>
+        static void FleetLimitSection(SimulationHUD hud, Component content)
+        {
+            var group = VLayout(Rect("LimiteDeTiempo", content).gameObject, new RectOffset(0, 0, 4, 2), 4);
+            group.childForceExpandHeight = false;
+            var row = HLayout(Rect("Fila", group).gameObject, new RectOffset(0, 0, 0, 0), 8);
+            row.childAlignment = TextAnchor.MiddleLeft;
+            row.childForceExpandWidth = false;
+            Layout(row.gameObject, preferredHeight: 30);
+            var caption = Label("Etiqueta", row, "Límite de tiempo", 13, TextMain, FontStyles.Bold);
+            Layout(caption.gameObject, preferredWidth: 130);
+            var input = Input("LimiteHoras", row, "");
+            input.contentType = TMP_InputField.ContentType.Standard;
+            input.characterLimit = 12;
+            if (input.placeholder is TMP_Text placeholder) placeholder.text = "horas (1.5, 1:30)";
+            Layout(input.gameObject, preferredWidth: 150, preferredHeight: 28);
+            hud.fleetLimitText = Label("Flota", group, "", 12, TextMain);
+            hud.fleetLimitText.textWrappingMode = TextWrappingModes.Normal;
+            hud.fleetLimitInput = input;
+            hud.fleetLimitRow = group.gameObject;
+            Tooltip(input.gameObject, "Con un límite, «Simular» elige la flota más barata que cosecha todo a tiempo");
+        }
+
+        /// <summary>Agrega «Límite de tiempo» a un HUD que ya existe, bajo la descripción del escenario. Si ya estaba,
+        /// lo reemplaza.</summary>
+        public static void AddFleetLimit(SimulationHUD hud)
+        {
+            font = hud.header ? hud.header.font : font;
+            EnsureSprites();
+            if (!hud.scenarioInfoText) UpgradeScenarioSelector(hud);
+            if (hud.fleetLimitRow) UnityEngine.Object.DestroyImmediate(hud.fleetLimitRow);
+            var content = hud.scenarioInfoText.transform.parent;
+            FleetLimitSection(hud, content);
+            hud.fleetLimitRow.transform.SetSiblingIndex(hud.scenarioInfoText.transform.GetSiblingIndex() + 1);
+            EditorUtility.SetDirty(hud);
         }
 
         /// <summary>El texto del selector cerrado va en un renglón (cortado con «…» si no cabe) y la lista desplegada es

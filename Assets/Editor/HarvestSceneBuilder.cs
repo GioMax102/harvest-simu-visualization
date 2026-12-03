@@ -120,6 +120,22 @@ namespace HarvestSim.Editor
             Debug.Log("Panel «Campo nuevo» agregado a la escena.");
         }
 
+        /// <summary>Agrega «Límite de tiempo» (flota por límite en los mapas reales) a la sección ESCENARIO del HUD.
+        /// En batch: -executeMethod HarvestSim.Editor.HarvestSceneBuilder.AddFleetLimit</summary>
+        [MenuItem("Harvest Sim/Agregar límite de tiempo (flota)")]
+        public static void AddFleetLimit()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var hud = Object.FindFirstObjectByType<SimulationHUD>(FindObjectsInactive.Include);
+            if (!hud) throw new System.InvalidOperationException("La escena no tiene HUD; usa «Crear o abrir escena Presentación Final».");
+            HarvestHudBuilder.AddFleetLimit(hud);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("«Límite de tiempo» agregado al HUD.");
+        }
+
         /// <summary>Sustituye el HUD de la escena por el HUD superpuesto y lo conecta al controlador.</summary>
         static void ReplaceHud(PlaybackController controller)
         {

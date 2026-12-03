@@ -350,6 +350,21 @@ namespace HarvestSim.Editor
                 panel.SetOpen(false);
                 Canvas.ForceUpdateCanvases();
             }
+            int limited = hud.Catalog.Scenarios.FindIndex(s => s.FleetByDeadline && s.Id == "escenario_medio_circulo");
+            if (hud.fleetLimitRow && limited >= 0)
+            {
+                // Límite de tiempo en el medio círculo con el resultado real de 1.5 h (harvest_sim docs/decisiones.md,
+                // 2026-12-03): 2 cosechadoras y 1 carro, verificada en 1.33 h.
+                hud.scenarioDropdown.SetValueWithoutNotify(limited);
+                hud.ApplyScenarioSelection(suggestStrategy: true);
+                hud.fleetLimitInput.SetTextWithoutNotify("1:30");
+                hud.ShowFleetResult(FleetDeadline.ResultText(FleetDeadline.Parse(Newtonsoft.Json.Linq.JToken.Parse(
+                    @"{""limite_h"": 1.5, ""cosechadoras"": 2, ""carros"": 1, ""alcanza"": true, ""horas_estimadas"": 1.279,
+                       ""horas_simuladas"": 1.328, ""costo_renta"": 54936.09,
+                       ""probadas"": [{""cosechadoras"": 2, ""carros"": 1, ""horas"": 1.328, ""completa"": true}]}"))));
+                Canvas.ForceUpdateCanvases();
+                files.Add(Shot(camera, world, width, height, Path.Combine(dir, $"{name}_t{tick}_hud_limite.png")));
+            }
             var harvester = world.Agents.Values.FirstOrDefault(a => a.AgentType == "cosechadora");
             if (harvester)
             {
