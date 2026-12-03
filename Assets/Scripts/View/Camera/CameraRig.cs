@@ -17,6 +17,11 @@ namespace HarvestSim.Visualization
         public float minPitch = 12, maxPitch = 85, minDistance = 12;
         [Tooltip("Fracción de pantalla tapada por el HUD (izquierda, derecha, arriba, abajo); el encuadre usa el área libre.")]
         public Vector4 overlayInsets;
+        [Tooltip("Niebla según la cámara: empieza más allá del campo y solo esfuma el horizonte (el borde del terreno). " +
+                 "Sin esto queda la niebla fija de la escena, que con la cámara lejos tapa el campo.")]
+        public bool adaptiveFog = true;
+        [Tooltip("La niebla empieza a la distancia de la cámara al centro más estos radios del campo, y es total a fogEndRadii radios.")]
+        public float fogStartRadii = 1.5f, fogEndRadii = 5.5f;
 
         public CameraMode Mode { get; private set; } = CameraMode.Orbit;
         public Transform FollowTarget { get; private set; }
@@ -180,6 +185,21 @@ namespace HarvestSim.Visualization
                 cam.nearClipPlane = Mathf.Clamp(distance * .01f, .3f, 5f);
                 cam.farClipPlane = Mathf.Max(3000, distance * 6);
             }
+            if (adaptiveFog && Application.isPlaying) UpdateFog(Mode == CameraMode.Top ? 400 : distance);
+        }
+
+        /// <summary>
+        /// Niebla lineal que nunca tapa el campo: empieza más allá de su orilla más lejana y termina cerca del borde del
+        /// terreno de fondo (unas 5 veces el campo), para esconderlo. Es la niebla lineal de siempre (casi sin costo);
+        /// solo se reescribe cuando cambia más de 1 m.
+        /// </summary>
+        void UpdateFog(float cameraDistance)
+        {
+            float radius = Mathf.Max(50f, Mathf.Max(area.extents.x, area.extents.z));
+            float start = cameraDistance + radius * fogStartRadii;
+            float end = Mathf.Max(start + 200f, cameraDistance + radius * fogEndRadii);
+            if (Mathf.Abs(RenderSettings.fogStartDistance - start) > 1f) RenderSettings.fogStartDistance = start;
+            if (Mathf.Abs(RenderSettings.fogEndDistance - end) > 1f) RenderSettings.fogEndDistance = end;
         }
     }
 }

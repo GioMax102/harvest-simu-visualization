@@ -53,7 +53,7 @@ Entre tomas hay una transición de 0.9 s con la curva de Hermite h(t) = 3t² −
 - **Dron**: θ(t) = ωt, r(t) = R(1 + 0.22 sin 0.37t), y(t) = H(1 + 0.25 sin(0.23t + 1)).
 
 ### 9. Iluminación y modo noche
-De día hay un sol direccional alineado con el sol del HDRI, sombras suaves en 4 cascadas, ambiente del cielo, niebla y posproceso (bloom, tonemapping y viñeta). Con **N**, `DayNightController` hace una transición de 2.5 s:
+De día hay un sol direccional alineado con el sol del HDRI, sombras suaves en 4 cascadas, ambiente del cielo, niebla y posproceso (bloom, tonemapping y viñeta). La niebla es lineal y la ajusta la cámara (`CameraRig.adaptiveFog`): empieza más allá de la orilla del campo y termina cerca del borde del terreno de fondo, así que nunca tapa el campo aunque la cámara se aleje. Con **N**, `DayNightController` hace una transición de 2.5 s:
 - el sol pasa a una luna fría;
 - el ambiente y la niebla se oscurecen;
 - el cielo cambia al shader `NightSky`;
