@@ -1,8 +1,10 @@
 # harvest-simu-visualization
 
+**Video de demostración**: [Google Drive](https://drive.google.com/file/d/1b9DESyGacNRPg5kOnvr6hCEzpmZS_5Un/view)
+
 Cliente en Unity de los `trace.json` que genera [harvest_sim](https://github.com/JoelMEsc/harvest_sim): reproduce la corrida en 3D. **No decide nada**: no calcula rutas, ganadores de subasta ni física de cosecha; solo dibuja lo que dice el trace. La simulación de Python es la única fuente de verdad.
 
-> **Estado (3 de diciembre de 2026): presentación final.** Todo está en `main`, con la etiqueta `v1.0-final` (también en harvest_sim).
+> **Estado (3 de diciembre de 2026): presentación final.** Todo está en `main`, con la etiqueta `v1.0.1-final` (también en harvest_sim).
 > - **Lee los traces 2.1 a 2.5:**
 >   - escenarios A–F;
 >   - el campo real de El Pueblito (G) con relieve, caminos y formas del KML;
